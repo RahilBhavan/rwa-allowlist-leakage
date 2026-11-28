@@ -1,51 +1,120 @@
 {
   "rubric_version": 1,
-  "round": 5,
+  "round": 6,
   "reviewer": "claude-opus-5-5",
-  "reviewed_head": "a496225e1038ddb911395158b180436f9d2b92bf",
-  "reviewed_at": "2026-11-28T20:06:41Z",
+  "reviewed_head": "d10c48efc1f65d328a904901912f209d05cb8e72",
+  "reviewed_at": "2026-11-28T21:21:02Z",
   "scores": {
     "answer": 9,
     "evidence": 10,
     "reproducibility": 10,
-    "usefulness": 9,
+    "usefulness": 10,
     "completeness": 9,
     "documentation": 9,
     "post_kit": 9,
-    "code": 8
+    "code": 9
   },
-  "overall": 8,
+  "overall": 9,
   "gaps": [
     {
       "dimension": "code",
-      "issue": "The new Flux attribution code (scripts/flux_borrowers.py) and its replay plan have guards that no test trips. Of 13 fresh single-line mutants aimed at the new code, 10 survive the 63-test suite, all equivalent on the pinned data: dropping the 'no code before the first block' check, dropping the code_type check, accepting duplicate Borrow events (sorted(set(keys)) -> sorted(keys)), dropping the getAssetsIn ABI offset check, ignoring a nonzero getAccountSnapshot error, ignoring a nonzero getAccountLiquidity error, loosening the reconciliation tolerance from 1 ppm to 100 ppm, forcing shortfall to False, and two replay mutants. The replay mutant that matters most: changing spans[min(i + SCAN_GROUP, len(spans)) - 1] to spans[min(i + SCAN_GROUP - 1, len(spans)) - 1] leaves a one-window (10,000-block) hole between each of the ten replay groups, so nine log windows are never re-read live, and test_replay_plan_covers_the_scan_in_groups_and_every_read still passes because it checks only the group count, the first start and the last end. Changing the saved-event filter from <= last to < last also survives. No published number moves, but the claim 'every read and log window is in the replay' is unprotected.",
-      "fix": "In tests/test_flux_borrowers.py: assert the replay groups tile the scan exactly (each group's first block equals the previous group's last block + 1, and the union equals from_block..to_block); add a saved event at a group's last block and check compare_borrow_scan includes it. Add corrupted-copy cases to test_scan_and_reconciliation_guards for nonempty code before the first block, code_type != 'contract code', a duplicated event, getAssetsIn offset != 32, a nonzero snapshot error word, a nonzero liquidity error word, a debt gap of 200 ppm (must raise), and a borrower with nonzero shortfall (accounts_in_shortfall == 1).",
-      "owner": "agent"
+      "owner": "agent",
+      "issue": "The new depth-ladder code has two unprotected outputs. (1) Of 13 fresh single-line mutants (8 in depth_ladder.py, 5 in flux_borrowers.py), 12 are killed; the survivor replaces inventory_reach_usd = D(inventory) / D(outputs[SMALL]) with D(inventory), which changes the RESULTS column 'Pool inventory, at the one-unit price' ($404,393, $128,030, ...) with every test green. (2) depth_ladder.py never checks the saved '<route>/output_token' reads (USD0 0x73a15f..., USST 0xf9d826..., USDtb 0xc13919..., frxUSD 0xcacd6f...) against the token it says it prices, nor that the output_inventory read's 'to' is that token. A fixture with in/out indices swapped, or an inventory read against the wrong token, would pass offline; only the live replay would catch the mismatch, and only by value.",
+      "fix": "In tests/test_depth_ladder.py assert inventory_reach_usd for usd0 and stbl_usst to the cent. In read_route, require coins(out_index) == the expected counted token for each Curve route (USD0, USST, USDtb, frxUSD) and require the output_inventory read to target that token (or the Nest share for Rooster routes), with corrupted-copy cases for each."
     },
     {
-      "dimension": "documentation",
-      "issue": "ROADMAP.md 'Current state' still lists the round-four gaps (Flux attribution, the two Nest mutants, rounding wording) as open, and feature 1 is to close them, while README, STATE, HANDOFF and DECISIONS say they are closed. README's Roadmap section also repeats the STATE text (next action, round-four closure, the numbers again), so the README carries the verdict twice and review chatter a stranger does not need. STATE, README and HANDOFF call 'Flux collateral at origination' 'not agent-closable', but it needs only keyless archive reads already used here (Comptroller MarketEntered and NewCollateralFactor logs, or getAssetsIn at each Borrow block).",
-      "fix": "Update ROADMAP's current state to round five and drop or mark done feature 1. Cut README's Roadmap section to the one ROADMAP link and the HANDOFF link. Relabel origination as 'not attempted; keyless archive reads could close it' (or close it). Record round five in STATE and HANDOFF.",
-      "owner": "agent"
-    },
-    {
-      "dimension": "post_kit",
-      "issue": "The Flux draft says the loans 'were held by accounts whose only counted collateral was OUSG'. In lending, lenders hold loans; borrowers owe them. A reader can take 'held by' to mean the fUSDC suppliers, which inverts the claim.",
-      "fix": "'All $8.68M of USDC borrowed from Flux on September 30, 2026 was owed by accounts whose only counted collateral was OUSG, which only eligible liquidators can seize.'",
-      "owner": "agent"
+      "dimension": "answer",
+      "owner": "agent",
+      "issue": "The strongest new finding is not in the lead. The README lead still says $90.49m 'behind publicly quotable tokens', and the depth result (one trade through the counted pools reaches about $0.53m of the $15.04m that survives the dust filter) sits in the Reproduce paragraph. A risk lead reading only the lead sentence would overestimate how much is actually reachable.",
+      "fix": "Add one clause to the lead, e.g. '... but one trade through those pools reaches only about $0.53m of the $15.04m that survives the dust filter.' Link it to RESULTS#depth-at-institutional-size and drop the duplicate from the Reproduce paragraph."
     },
     {
       "dimension": "completeness",
-      "issue": "'Publicly quotable' rests on quotes at tested sizes ($1 and 1,000 units); depth at institutional size is listed as NOT DONE. It is the one remaining open quantity an agent can close keylessly: the same pinned Curve, Rooster and Uniswap quoter calls at $1m, $10m and $50m. A risk lead's first question is how much of the $90.49m could actually be bought at the pin. This also caps usefulness at 9.",
-      "fix": "Add a pinned quote ladder (1m, 10m, 50m input) for each counted route at the September blocks, report output and slippage, write 'no fill' where a route cannot fill, add the reads to the replay, and state the depth-limited backing beside $90.49m and $15.04m.",
-      "owner": "agent"
+      "owner": "agent",
+      "issue": "Two quantities an agent could close with keyless reads are still open. (1) Midas ($71.64m, dust-only) is not laddered because 'no ETH price is pinned', but Chainlink's ETH/USD aggregator can be read at the same Ethereum block with eth_call. (2) Flux collateral at origination is labelled 'not attempted; keyless archive reads could close it'. Neither moves the $15.04m or the 0.98-62.20% interval, so this is a 9, not lower.",
+      "fix": "Read ETH/USD latestRoundData at block 26,093,737, ladder the Midas route at $1m/$10m/$50m of ETH, and add the reads to the replay. For origination, read getAssetsIn (or MarketEntered/MarketExited logs) at each of the 122 Borrow blocks for the 7 accounts with debt and report the share of debt borrowed while fOUSG was the sole pledged market."
+    },
+    {
+      "dimension": "documentation",
+      "owner": "agent",
+      "issue": "RESULTS says the USD0 reach falls slightly from $1m to $50m ($404,309 to $404,229) and 'This study did not investigate why'. Output that falls as input rises is unusual and a reader will ask whether the quote is broken. It is very likely the Curve StableSwap-NG dynamic (off-peg) fee rising with imbalance, which one view call on the pool can confirm.",
+      "fix": "Read the pool's fee and offpeg_fee_multiplier at the pin (or get_dy fee components) and replace 'did not investigate' with the measured explanation, or state it as the likely cause with the read that supports it."
+    },
+    {
+      "dimension": "post_kit",
+      "owner": "agent",
+      "issue": "Cosmetic: the Flux draft reads 'All $8.68M of USDC borrowed ... were owed'; the subject is a single amount.",
+      "fix": "'All $8.68M of USDC borrowed from Flux on September 30, 2026 was owed by accounts whose only counted collateral was OUSG, which only eligible liquidators can seize.'"
     }
   ],
   "rahil_decisions": [
     "Choose the public lead estimand: the contract-only direct share (0.98-62.20%, unresolved at 5%) or the custody-inclusive share (at least 6.78%, conditional on Anchorage's attested Solana and Aptos legs).",
-    "Approve or decline the Proofline USDtb card (docs/figures/usdtb-buidl.png) and choose which, if any, of the four drafts in posts/DRAFTS.md to post. Agents do not post.",
+    "Approve or decline the Proofline USDtb card (docs/figures/usdtb-buidl.png) and choose which, if any, of the drafts in posts/DRAFTS.md to post. Agents do not post.",
     "Already done, no action needed: public GitHub repository and MIT license. No date-dependent items are pending."
   ],
+  "round_5_gap_status": [
+    {
+      "dimension": "code",
+      "status": "closed",
+      "note": "Flux guard corrupted-copy cases and the replay tiling test exist; all 5 of my fresh Flux mutants (shortfall source, OUSG scaling, largest borrower, dropped last event, unpledged without debt) are killed. Builder's round-three probe: 25/25 killed in my clone."
+    },
+    {
+      "dimension": "documentation",
+      "status": "closed",
+      "note": "ROADMAP current state is round five, feature 1 and 4 marked done; README Roadmap section is one link; origination relabelled 'not attempted'."
+    },
+    {
+      "dimension": "post_kit",
+      "status": "closed",
+      "note": "'owed by' replaces 'held by'; a subject-verb nit remains (new gap)."
+    },
+    {
+      "dimension": "completeness",
+      "status": "closed",
+      "note": "Depth ladder pinned at $1m/$10m/$50m for six routes. Live replay of the ladder fixture: 38 match, 0 mismatch, 0 error. I recomputed 404,309 + 127,991 + 894 = 533,194 (non-dust reach) and 14.03 + 1.00 + 0.011 = 15.04m."
+    }
+  ],
+  "round_5": {
+    "reviewed_head": "a496225e1038ddb911395158b180436f9d2b92bf",
+    "reviewed_at": "2026-11-28T20:06:41Z",
+    "scores": {
+      "answer": 9,
+      "evidence": 10,
+      "reproducibility": 10,
+      "usefulness": 9,
+      "completeness": 9,
+      "documentation": 9,
+      "post_kit": 9,
+      "code": 8
+    },
+    "overall": 8,
+    "gaps": [
+      {
+        "dimension": "code",
+        "issue": "The new Flux attribution code (scripts/flux_borrowers.py) and its replay plan have guards that no test trips. Of 13 fresh single-line mutants aimed at the new code, 10 survive the 63-test suite, all equivalent on the pinned data: dropping the 'no code before the first block' check, dropping the code_type check, accepting duplicate Borrow events (sorted(set(keys)) -> sorted(keys)), dropping the getAssetsIn ABI offset check, ignoring a nonzero getAccountSnapshot error, ignoring a nonzero getAccountLiquidity error, loosening the reconciliation tolerance from 1 ppm to 100 ppm, forcing shortfall to False, and two replay mutants. The replay mutant that matters most: changing spans[min(i + SCAN_GROUP, len(spans)) - 1] to spans[min(i + SCAN_GROUP - 1, len(spans)) - 1] leaves a one-window (10,000-block) hole between each of the ten replay groups, so nine log windows are never re-read live, and test_replay_plan_covers_the_scan_in_groups_and_every_read still passes because it checks only the group count, the first start and the last end. Changing the saved-event filter from <= last to < last also survives. No published number moves, but the claim 'every read and log window is in the replay' is unprotected.",
+        "fix": "In tests/test_flux_borrowers.py: assert the replay groups tile the scan exactly (each group's first block equals the previous group's last block + 1, and the union equals from_block..to_block); add a saved event at a group's last block and check compare_borrow_scan includes it. Add corrupted-copy cases to test_scan_and_reconciliation_guards for nonempty code before the first block, code_type != 'contract code', a duplicated event, getAssetsIn offset != 32, a nonzero snapshot error word, a nonzero liquidity error word, a debt gap of 200 ppm (must raise), and a borrower with nonzero shortfall (accounts_in_shortfall == 1).",
+        "owner": "agent"
+      },
+      {
+        "dimension": "documentation",
+        "issue": "ROADMAP.md 'Current state' still lists the round-four gaps (Flux attribution, the two Nest mutants, rounding wording) as open, and feature 1 is to close them, while README, STATE, HANDOFF and DECISIONS say they are closed. README's Roadmap section also repeats the STATE text (next action, round-four closure, the numbers again), so the README carries the verdict twice and review chatter a stranger does not need. STATE, README and HANDOFF call 'Flux collateral at origination' 'not agent-closable', but it needs only keyless archive reads already used here (Comptroller MarketEntered and NewCollateralFactor logs, or getAssetsIn at each Borrow block).",
+        "fix": "Update ROADMAP's current state to round five and drop or mark done feature 1. Cut README's Roadmap section to the one ROADMAP link and the HANDOFF link. Relabel origination as 'not attempted; keyless archive reads could close it' (or close it). Record round five in STATE and HANDOFF.",
+        "owner": "agent"
+      },
+      {
+        "dimension": "post_kit",
+        "issue": "The Flux draft says the loans 'were held by accounts whose only counted collateral was OUSG'. In lending, lenders hold loans; borrowers owe them. A reader can take 'held by' to mean the fUSDC suppliers, which inverts the claim.",
+        "fix": "'All $8.68M of USDC borrowed from Flux on September 30, 2026 was owed by accounts whose only counted collateral was OUSG, which only eligible liquidators can seize.'",
+        "owner": "agent"
+      },
+      {
+        "dimension": "completeness",
+        "issue": "'Publicly quotable' rests on quotes at tested sizes ($1 and 1,000 units); depth at institutional size is listed as NOT DONE. It is the one remaining open quantity an agent can close keylessly: the same pinned Curve, Rooster and Uniswap quoter calls at $1m, $10m and $50m. A risk lead's first question is how much of the $90.49m could actually be bought at the pin. This also caps usefulness at 9.",
+        "fix": "Add a pinned quote ladder (1m, 10m, 50m input) for each counted route at the September blocks, report output and slippage, write 'no fill' where a route cannot fill, add the reads to the replay, and state the depth-limited backing beside $90.49m and $15.04m.",
+        "owner": "agent"
+      }
+    ]
+  },
   "round_4_gap_status": [
     {
       "dimension": "completeness",
@@ -241,6 +310,11 @@
       "round": 5,
       "overall": 8,
       "head": "a496225e1038ddb911395158b180436f9d2b92bf"
+    },
+    {
+      "round": 6,
+      "overall": 9,
+      "head": "d10c48efc1f65d328a904901912f209d05cb8e72"
     }
   ]
 }

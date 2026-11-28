@@ -2,6 +2,60 @@
 
 Rounds are listed newest first. The dashboard reads the current scores from [`QUALITY.json`](../QUALITY.json). The round-1 gap list is in the version of `QUALITY.json` committed at `af9e1bd`, and the round-2 gap list in the version committed at `c7cb413`.
 
+## Round 6
+
+- Rubric version 1. Reviewer: claude-opus-5-5 (builder: a different model family). Reviewed head `d10c48efc1f65d328a904901912f209d05cb8e72` (clean, equal to origin/main). Reviewed at 2026-11-28T21:21:02Z.
+- Scope: wrote only `QUALITY.json` and this file. Heavy runs went through the workload gate.
+
+**Overall 9/10 (rounds 5, 7, 8, 9, 8, 9).** Every round-five gap is closed. The depth ladder is real and replays live, and it changes what a reader should take away: $90.49m is held behind quotable tokens, but one trade through the counted pools reaches about $0.53m of the $15.04m. The lead does not say so yet. One published ladder column and the ladder's output-token identity are untested.
+
+### Scores
+
+| Dimension | R5 | R6 | One-line reason |
+| --- | ---: | ---: | --- |
+| Answer | 9 | 9 | Lead is accurate but omits the depth result, now the most decision-relevant number. |
+| Evidence | 10 | 10 | Ladder reads replay live 38/38; totals recomputed. |
+| Reproducibility | 10 | 10 | Fresh clone: 25 checksums OK, 78 tests OK, all six README commands exit 0. |
+| Usefulness | 9 | 10 | Depth at size answers the risk lead's first question; beyond RWA.xyz-style holder data. |
+| Completeness | 9 | 9 | Midas ladder (pin ETH/USD) and Flux origination remain keyless-closable. |
+| Documentation | 9 | 9 | USD0 reach falling with size left as 'did not investigate'. |
+| Post kit | 9 | 9 | 'owed by' fixed; 'were owed' should be 'was owed' (cosmetic). |
+| Code | 8 | 9 | 12/13 fresh mutants killed; inventory-reach column and output-token identity unprotected. |
+
+### What I ran
+
+| Check | Result |
+| --- | --- |
+| `git clone` of origin, `sha256sum -c evidence/SHA256SUMS` | 0 failures |
+| `python3 -m unittest discover -s tests` | 78 tests OK |
+| `holder_audit.py`, `kill_test.py`, `flux_borrowers.py`, `depth_ladder.py`, `check_post_card.py` | all exit 0; card 12 words, hashes match |
+| `tests/probe_round3.py` | 25/25 killed |
+| `replay_evidence.py --fixture depth-ladder-2026-09-30 --workers 1` | 38 match, 0 mismatch, 0 error |
+| Spot checks | non-dust reach 404,309.16 + 127,991.33 + 894.47 = 533,194.96; laddered positions 14,030,067.58 + 1,002,076.35 + 11,066.48 = 15,043,210.41; USD0 output token 0x73a15f... and USST 0xf9d826... in the fixture match the study's addresses |
+
+### Fresh mutants (13, single-line, each reverted; tree clean)
+
+12 killed. Survivor: `inventory_reach_usd` without the one-unit division (changes a printed RESULTS column).
+
+### Round-5 gaps
+
+| Gap | Status |
+| --- | --- |
+| Code: Flux guards and replay tiling | Closed |
+| Documentation: ROADMAP, README roadmap, origination label | Closed |
+| Post kit: 'held by' | Closed (subject-verb nit remains) |
+| Completeness: depth at institutional size | Closed |
+
+### Remaining agent fixes
+
+1. Code: test `inventory_reach_usd`; check each ladder route's output token and inventory target.
+2. Answer: put the $0.53m-of-$15.04m depth result in the lead.
+3. Completeness: ladder Midas with a pinned ETH/USD read; attempt Flux origination.
+4. Documentation: explain the USD0 reach decline (likely the dynamic off-peg fee) from a pool read.
+5. Post kit: 'were owed' to 'was owed'.
+
+Rahil: lead estimand, USDtb card approval, which drafts to post.
+
 ## Round 5
 
 - Rubric version: 1

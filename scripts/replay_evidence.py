@@ -10,12 +10,14 @@ from urllib.error import HTTPError
 
 if __package__:
     from .fetch_evm import TRANSFER, read
+    from .fetch_flux_borrowers import LOG_FIELDS, retry, windows
     from .fetch_supplement import fetch_json
     from .fetch_xrpl_holders import header, request
     from .holder_audit import OUSG_XRPL_CURRENCY, holder_type
     from .review_evidence import abi_words
 else:
     from fetch_evm import TRANSFER, read
+    from fetch_flux_borrowers import LOG_FIELDS, retry, windows
     from fetch_supplement import fetch_json
     from fetch_xrpl_holders import header, request
     from holder_audit import OUSG_XRPL_CURRENCY, holder_type
@@ -24,7 +26,9 @@ else:
 ROOT = Path(__file__).resolve().parents[1]
 PINNED = ("evm-2026-09-30", "holders-2026-09-30", "review-ethereum-2026-09-30",
           "buidl-avalanche-signer", "usyc-bnb-receipt-2026-09-25", "ousg-xrpl-2026-09-30",
-          "round1-supplement", "round2-readbacks", "pinned-market-controls-2026-09-30")
+          "round1-supplement", "round2-readbacks", "pinned-market-controls-2026-09-30",
+          "flux-borrowers-2026-09-30")
+SCAN_GROUP = 100  # log windows per replay job
 DISCOVERY = ("review-contract-discovery", "usual-source-2026-09-30")
 RPC_ALTERNATIVES = {
     "https://arbitrum.drpc.org": "https://arbitrum-one-rpc.publicnode.com",
@@ -97,6 +101,18 @@ def evm_jobs(capture):
         url = next(iter(capture["reads"].values()))["url"]
         for label in ("block", "successor"):
             yield label, compare_block, (url, capture[label])
+
+
+def compare_borrow_scan(scan, first, last):
+    """Re-read Borrow logs for a run of scan windows and compare them with the saved events."""
+    live = []
+    for start, end in windows(first, last):
+        query = {"address": scan["address"], "topics": [scan["topic"]],
+                 "fromBlock": hex(start), "toBlock": hex(end)}
+        logs = retry(lambda: historical_read(scan["url"], "eth_getLogs", [query]))
+        live += [fields(log, LOG_FIELDS) for log in logs if not log["removed"]]
+    saved = [log for log in scan["events"] if first <= int(log["blockNumber"], 16) <= last]
+    return live == saved
 
 
 def compare_block(url, expected):
@@ -212,6 +228,13 @@ def jobs(name, fixture):
                 yield f"{label}/{read_label}", check, args
             if "result" in probe["logs"]:
                 yield f"{label}/logs", compare_rpc, (probe["logs"],)
+    elif name == "flux-borrowers-2026-09-30":
+        yield from evm_jobs(fixture)
+        scan = fixture["scan"]
+        spans = windows(scan["from_block"], scan["to_block"])
+        for i in range(0, len(spans), SCAN_GROUP):
+            first, last = spans[i][0], spans[min(i + SCAN_GROUP, len(spans)) - 1][1]
+            yield f"scan/{first}-{last}", compare_borrow_scan, (scan, first, last)
     elif name == "pinned-market-controls-2026-09-30":
         yield from evm_jobs(fixture)
         for vault, sources in fixture["nest_sources"].items():

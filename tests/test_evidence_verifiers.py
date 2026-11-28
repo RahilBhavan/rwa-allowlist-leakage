@@ -260,6 +260,8 @@ class ReplayTest(unittest.TestCase):
             "round1-supplement": ("ustb/plume/logs", replay_evidence.compare_rpc),
             "round2-readbacks": ("usyc/ethereum/successor", replay_evidence.compare_block),
             "pinned-market-controls-2026-09-30": ("ethereum/flux/getAllMarkets()", replay_evidence.compare_rpc),
+            "flux-borrowers-2026-09-30": ("borrower/0x001f1d6bc2ef18658b54db5c5d09812816eee3f8/fusdc/borrowBalanceStored",
+                                          replay_evidence.compare_rpc),
         }
         for name in replay_evidence.PINNED + replay_evidence.DISCOVERY:
             fixture = json.loads((evidence / f"{name}.json").read_text())

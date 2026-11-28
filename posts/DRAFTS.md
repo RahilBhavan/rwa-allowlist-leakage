@@ -26,9 +26,9 @@ Drafts for Rahil’s tokenization audience. The card is an original draft pendin
 
 ## Flux lending
 
-> Flux had $8.68M in outstanding USDC loans on September 30, 2026. OUSG was the only asset that added borrowing power at the snapshot. Only eligible liquidators can seize pledged OUSG. How much of the existing debt was secured by OUSG remains unverified.
+> All $8.68M of Flux’s USDC loans on September 30, 2026 were held by accounts whose only counted collateral was OUSG, which only eligible liquidators can seize.
 
-[Pinned Flux controls and credit path](https://github.com/RahilBhavan/rwa-allowlist-leakage/blob/main/docs/RESULTS.md#gated-collateral-and-open-lending)
+[Flux borrower-by-borrower read and controls](https://github.com/RahilBhavan/rwa-allowlist-leakage/blob/main/docs/RESULTS.md#gated-collateral-and-open-lending)
 
 ## Card verification
 

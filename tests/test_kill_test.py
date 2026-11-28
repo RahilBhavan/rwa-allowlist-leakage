@@ -315,6 +315,37 @@ class KillTest(unittest.TestCase):
                     row, = [row for row in positions if row.holder == MIDAS]
                     self.assertEqual(row.dust_only, expected)
 
+    def test_nest_dust_rule_uses_highest_fee_and_quoted_size(self):
+        pool = "0x0aa5e0458d48cc7911381a66b9f227c64983b2c4"
+        share = "0xe72fe64840f4ef80e3ec73a1c749491b5c938cb9"
+        one = 10**6
+        cases = [
+            # (fee on the 1-unit quote, fee on the 1,000-unit quote, 1,000-unit output in shares, dust-only)
+            (500, 99_999, 100 * one, False),
+            (500, 100_000, 100 * one, True),
+            (100_000, 500, 100 * one, True),
+            (99_999, 99_999, 100 * one, False),
+            (500, 500, 99_990_000, True),
+            (500, 500, 100 * one, False),
+        ]
+        with TemporaryDirectory() as temporary:
+            directory = Path(temporary) / "evidence"
+            shutil.copytree(EVIDENCE, directory)
+            path = directory / "pinned-market-controls-2026-09-30.json"
+            fixture = json.loads(path.read_text())
+            reads = fixture["chains"]["plume"]["reads"]
+            reads[f"nTBILL/pool/{pool}/inventory"]["result"] = f"0x{200 * one:064x}"
+            for small_fee, large_fee, large_output, expected in cases:
+                with self.subTest(small_fee=small_fee, large_fee=large_fee, output=large_output):
+                    reads[f"nTBILL/pool/{pool}/quote_1"]["result"] = f"0x{one:064x}{small_fee:064x}"
+                    reads[f"nTBILL/pool/{pool}/quote_1000"]["result"] = f"0x{large_output:064x}{large_fee:064x}"
+                    transfer = reads[f"nTBILL/pool/{pool}/transfer_quoted_output"]["params"][0]
+                    transfer["data"] = transfer["data"][:-64] + f"{large_output:064x}"
+                    path.write_text(json.dumps(fixture))
+                    _, positions, _ = load_revised_evidence(directory)
+                    row, = [row for row in positions if row.holder == share]
+                    self.assertEqual(row.dust_only, expected)
+
     def test_nonzero_frax_counter_caps_credited_inventory(self):
         with TemporaryDirectory() as temporary:
             directory = Path(temporary) / "evidence"

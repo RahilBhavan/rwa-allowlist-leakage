@@ -22,3 +22,7 @@ python3 scripts/check_post_card.py
 The bounds measure economic backing under explicit supply and route assumptions. Fund ownership and primary redemption follow issuer terms. Incomplete registers and bridge mappings leave coverage open. Pinned quotes show access at tested sizes, and depth at institutional size remains unknown. [Method and live replay](docs/METHOD.md) · [Holder coverage](docs/HOLDERS.md) · [Redemption dependencies](docs/REACH.md) · [Sources and provenance](docs/SOURCES.md) · [Independent review history](docs/QUALITY.md)
 
 Original code is [MIT-licensed](LICENSE). Third-party source material retains its own terms. [Public repository](https://github.com/RahilBhavan/rwa-allowlist-leakage)
+
+## Roadmap
+
+Where this study goes next and what each step needs: [ROADMAP.md](ROADMAP.md).

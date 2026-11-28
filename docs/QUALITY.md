@@ -2,6 +2,61 @@
 
 Rounds are listed newest first. The dashboard reads the current scores from [`QUALITY.json`](../QUALITY.json). The round-1 gap list is in the version of `QUALITY.json` committed at `af9e1bd`, and the round-2 gap list in the version committed at `c7cb413`.
 
+## Round 5
+
+- Rubric version: 1
+- Reviewed head: `a496225e1038ddb911395158b180436f9d2b92bf`, clean tree, equal to `origin/main`. Research repair is `19e68d3`; `a496225` adds ROADMAP.md (planning only, scored for coherence).
+- Reviewer: claude-opus-5-5 (builder GPT-6.2 Sol, different family). Fresh pass with new mutants.
+- Reviewed at: 2026-11-28T20:06:41Z
+- Scope: read-only except `QUALITY.json` and this file. Keyless public RPC through the workload gate. No posting, keys or timers. No rate limits hit.
+
+**Overall 8/10 (rounds: 5, 7, 8, 9, 8).** Every round-four gap is closed or nearly so, and the Flux attribution is solid: I decoded it independently and the live replay matches. The score falls because the new Flux code repeats the round-three pattern: most of its guards and the replay's window tiling have no test, and 10 of 13 fresh mutants against it survive. All of them leave published numbers unchanged.
+
+### Scores
+
+| Dimension | R4 | R5 | One-line reason |
+| --- | ---: | ---: | --- |
+| Answer | 9 | 9 | Verdict sentence plus one conditional, rounding stated. README then repeats the verdict in a status block under Roadmap. |
+| Evidence | 10 | 10 | Flux attribution keeps onchain fact, arithmetic and interpretation apart, with the at-pin limit next to the claim. Every number I traced matched. |
+| Reproducibility | 10 | 10 | 24 checksums OK; 63/63 tests on 3.14; all README commands exit 0; live Flux replay 114/114. |
+| Usefulness | 9 | 9 | Flux is now a usable number. Depth at institutional size is still unknown, which is what a risk lead asks first. |
+| Completeness | 9 | 9 | Flux closed. Depth ladder at the pin remains keyless and undone. |
+| Documentation | 9 | 9 | STATE/HANDOFF current. ROADMAP lists round-four gaps as open; origination is mislabelled "not agent-closable". |
+| Post kit | 9 | 9 | Flux draft is one claim, but "loans held by accounts" reads as lenders. |
+| Code | 9 | 8 | Nest boundary test kills both round-four survivors. New Flux module: 10/13 mutants survive, including a replay-tiling hole. |
+| **Overall (lowest)** | **9** | **8** | |
+
+### What I ran
+
+| Check | Result |
+| --- | --- |
+| `sha256sum -c evidence/SHA256SUMS` | All OK |
+| `python3 -m unittest discover -s tests` (3.14) | 63/63 pass |
+| `holder_audit.py`, `kill_test.py`, `flux_borrowers.py`, `check_post_card.py`, `verify_pdf_facts.py` | Exit 0 |
+| `replay_evidence.py --workers 1 --fixture flux-borrowers-2026-09-30` | 114 match, 0 mismatch, 0 error |
+| Spot check: Flux reconciliation (own decoder over raw hex) | 7 nonzero `borrowBalanceStored` sum 8,681,335.925905 vs `totalBorrows` 8,681,335.923738; diff 0.002167 USDC. Matches RESULTS. |
+| Spot check: Flux 100% / 97.6% | All seven borrowers' `getAssetsIn` include fOUSG; largest 8,475,081.604076 / 8,681,335.925905 = 97.624%. |
+| Spot check: unrounded shares | `share_lower` 0.0098578; 623.18m and 245.75m over the 9,179.06m cap give 6.789% and 2.677%. Matches the README and RESULTS. |
+
+### Mutation probe (15 single-line mutants in a scratch copy, removed)
+
+Killed (5): pledged `== {FOUSG}` to `FOUSG in pledged`; positive factor `> 0` to `>= 0`; dropped the totalBorrows-vs-holder-snapshot check; Nest fee `>=` to `>`; Nest `max` to `min` over quotes.
+Survived (10, all leave `flux_borrowers.py` output unchanged): no-code-before-first-block check dropped; `code_type` check dropped; duplicate events accepted; `getAssetsIn` offset check dropped; snapshot error ignored; liquidity error ignored; reconciliation tolerance 1 ppm to 100 ppm; shortfall forced False; replay groups each stop one window short (nine 10,000-block holes go unreplayed); saved-event filter `<= last` to `< last`.
+
+### Round-4 gaps
+
+| Gap | Status |
+| --- | --- |
+| Completeness: Flux borrower attribution | Closed |
+| Code: Nest dust boundary | Closed |
+| Answer: dense lead, rounding unstated | Closed |
+| Post kit: Flux draft hedge | Partly ("held by" wording) |
+| Documentation: stale STATE/HANDOFF | Closed (ROADMAP contradicts; new gap) |
+
+### Remaining gaps
+
+Agent: (1) test the Flux guards and the replay tiling; (2) align ROADMAP, trim README's status block and relabel origination; (3) "owed by" in the Flux draft; (4) pinned depth ladder at $1m/$10m/$50m. Rahil: lead estimand, USDtb card, posting. Details in `QUALITY.json`.
+
 ## Round 4
 
 - Rubric version: 1

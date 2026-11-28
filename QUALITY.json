@@ -1,9 +1,9 @@
 {
   "rubric_version": 1,
-  "round": 4,
+  "round": 5,
   "reviewer": "claude-opus-5-5",
-  "reviewed_head": "8c196668e22ab63f429299caf3ab0edd2ccaae5d",
-  "reviewed_at": "2026-11-28T19:05:55Z",
+  "reviewed_head": "a496225e1038ddb911395158b180436f9d2b92bf",
+  "reviewed_at": "2026-11-28T20:06:41Z",
   "scores": {
     "answer": 9,
     "evidence": 10,
@@ -12,38 +12,32 @@
     "completeness": 9,
     "documentation": 9,
     "post_kit": 9,
-    "code": 9
+    "code": 8
   },
-  "overall": 9,
+  "overall": 8,
   "gaps": [
     {
-      "dimension": "completeness",
-      "issue": "Flux borrower attribution is the one open quantity an agent can still close with keyless reads. RESULTS and the Flux draft say how much of the pinned $8,681,335.92 fUSDC debt was secured by OUSG 'remains unverified'. The pinned Comptroller already shows fOUSG was the only market with a nonzero collateral factor (0x0cc47f20295c0000 = 92%), and the study correctly notes that factors at the pin do not prove what secured older loans.",
-      "fix": "Enumerate fUSDC Borrow events up to the Ethereum pin (block 26,093,737), then for each borrower read borrowBalanceStored, getAssetsIn and fOUSG balanceOf/getAccountSnapshot at the pin. Report the debt held by accounts whose only entered collateral was fOUSG, add the fixture to SHA256SUMS and the replay, and rewrite the Flux draft as one claim with that number.",
-      "owner": "agent"
-    },
-    {
       "dimension": "code",
-      "issue": "The new Nest dust rule has no synthetic boundary test. Two single-line mutants survive the 56-test suite: fee >= 100,000 pips changed to >, and max(fee over quotes) changed to min. Both are equivalent on the pinned data (both Nest quotes are 500 pips), so no published number moves, but the rule that splits $90.49m from $15.04m for Nest is unprotected. The Midas rule has edge tests; the separate Nest code path does not.",
-      "fix": "In tests/test_kill_test.py add Nest route cases mirroring test_midas_dust_sensitivity_uses_fee_and_quoted_size: one quote at 99,999 and one at 100,000 pips (dust only at 100,000, and only if either quote crosses), and a size quote whose output at the small-quote price is $99.99 vs $100.",
-      "owner": "agent"
-    },
-    {
-      "dimension": "answer",
-      "issue": "The README lead is accurate but carries seven numbers in three sentences, and it rounds lower bounds down without saying so: kill_test.py gives 0.98578% and 6.7892% (2.6773%), printed as 0.98%, 6.78% and 2.67%. RESULTS says 'rounded-down lower bound' once; a reader recomputing from the README gets 0.99% and 6.79%.",
-      "fix": "Cut the lead to the verdict sentence plus one conditional (direct share unresolved at 5%; at least 6.78% only if Anchorage's attested Solana and Aptos legs count). Add 'lower bounds rounded down' after the first percentage, or print three decimals.",
-      "owner": "agent"
-    },
-    {
-      "dimension": "post_kit",
-      "issue": "The Flux draft has four sentences and ends on a hedge ('How much of the existing debt was secured by OUSG remains unverified'). The claim is true, but the point is not visible at a glance and the last sentence reads like a footnote.",
-      "fix": "After the attribution read above, restate as one claim with the attributed number. Without it, cut to two sentences: '$8.68M of USDC was on loan from Flux on Sept 30, 2026, and OUSG was the only asset that counted as collateral. Only allow-listed liquidators can seize OUSG.'",
+      "issue": "The new Flux attribution code (scripts/flux_borrowers.py) and its replay plan have guards that no test trips. Of 13 fresh single-line mutants aimed at the new code, 10 survive the 63-test suite, all equivalent on the pinned data: dropping the 'no code before the first block' check, dropping the code_type check, accepting duplicate Borrow events (sorted(set(keys)) -> sorted(keys)), dropping the getAssetsIn ABI offset check, ignoring a nonzero getAccountSnapshot error, ignoring a nonzero getAccountLiquidity error, loosening the reconciliation tolerance from 1 ppm to 100 ppm, forcing shortfall to False, and two replay mutants. The replay mutant that matters most: changing spans[min(i + SCAN_GROUP, len(spans)) - 1] to spans[min(i + SCAN_GROUP - 1, len(spans)) - 1] leaves a one-window (10,000-block) hole between each of the ten replay groups, so nine log windows are never re-read live, and test_replay_plan_covers_the_scan_in_groups_and_every_read still passes because it checks only the group count, the first start and the last end. Changing the saved-event filter from <= last to < last also survives. No published number moves, but the claim 'every read and log window is in the replay' is unprotected.",
+      "fix": "In tests/test_flux_borrowers.py: assert the replay groups tile the scan exactly (each group's first block equals the previous group's last block + 1, and the union equals from_block..to_block); add a saved event at a group's last block and check compare_borrow_scan includes it. Add corrupted-copy cases to test_scan_and_reconciliation_guards for nonempty code before the first block, code_type != 'contract code', a duplicated event, getAssetsIn offset != 32, a nonzero snapshot error word, a nonzero liquidity error word, a debt gap of 200 ppm (must raise), and a borrower with nonzero shortfall (accounts_in_shortfall == 1).",
       "owner": "agent"
     },
     {
       "dimension": "documentation",
-      "issue": "STATE.md and HANDOFF.md open with 'retry the independent round-four Opus review'. That is now done; they will be stale as soon as this record lands.",
-      "fix": "Record round four (9/10 at 8c19666) in STATE and HANDOFF, make the next action the agent gaps above, and keep the NOT DONE list as is.",
+      "issue": "ROADMAP.md 'Current state' still lists the round-four gaps (Flux attribution, the two Nest mutants, rounding wording) as open, and feature 1 is to close them, while README, STATE, HANDOFF and DECISIONS say they are closed. README's Roadmap section also repeats the STATE text (next action, round-four closure, the numbers again), so the README carries the verdict twice and review chatter a stranger does not need. STATE, README and HANDOFF call 'Flux collateral at origination' 'not agent-closable', but it needs only keyless archive reads already used here (Comptroller MarketEntered and NewCollateralFactor logs, or getAssetsIn at each Borrow block).",
+      "fix": "Update ROADMAP's current state to round five and drop or mark done feature 1. Cut README's Roadmap section to the one ROADMAP link and the HANDOFF link. Relabel origination as 'not attempted; keyless archive reads could close it' (or close it). Record round five in STATE and HANDOFF.",
+      "owner": "agent"
+    },
+    {
+      "dimension": "post_kit",
+      "issue": "The Flux draft says the loans 'were held by accounts whose only counted collateral was OUSG'. In lending, lenders hold loans; borrowers owe them. A reader can take 'held by' to mean the fUSDC suppliers, which inverts the claim.",
+      "fix": "'All $8.68M of USDC borrowed from Flux on September 30, 2026 was owed by accounts whose only counted collateral was OUSG, which only eligible liquidators can seize.'",
+      "owner": "agent"
+    },
+    {
+      "dimension": "completeness",
+      "issue": "'Publicly quotable' rests on quotes at tested sizes ($1 and 1,000 units); depth at institutional size is listed as NOT DONE. It is the one remaining open quantity an agent can close keylessly: the same pinned Curve, Rooster and Uniswap quoter calls at $1m, $10m and $50m. A risk lead's first question is how much of the $90.49m could actually be bought at the pin. This also caps usefulness at 9.",
+      "fix": "Add a pinned quote ladder (1m, 10m, 50m input) for each counted route at the September blocks, report output and slippage, write 'no fill' where a route cannot fill, add the reads to the replay, and state the depth-limited backing beside $90.49m and $15.04m.",
       "owner": "agent"
     }
   ],
@@ -52,6 +46,80 @@
     "Approve or decline the Proofline USDtb card (docs/figures/usdtb-buidl.png) and choose which, if any, of the four drafts in posts/DRAFTS.md to post. Agents do not post.",
     "Already done, no action needed: public GitHub repository and MIT license. No date-dependent items are pending."
   ],
+  "round_4_gap_status": [
+    {
+      "dimension": "completeness",
+      "status": "closed",
+      "note": "Borrower-by-borrower read: 122 Borrow events, 16 accounts, 7 with debt. I decoded the fixture independently: debts sum to 8,681,335.925905 USDC against totalBorrows 8,681,335.923738 (diff 0.002167), all seven entered fOUSG, largest owes 8,475,081.604076 (97.624%). Live replay of the fixture: 114 match, 0 mismatch, 0 error."
+    },
+    {
+      "dimension": "code",
+      "status": "closed",
+      "note": "The two Nest survivors (>= to >, max to min) are now killed by the new boundary test; I re-ran both. New survivors are in the new Flux code (new gap)."
+    },
+    {
+      "dimension": "answer",
+      "status": "closed",
+      "note": "Lead is the verdict sentence plus one conditional and says lower bounds are rounded down. 0.98578%, 6.7892% and 2.6773% match kill_test output."
+    },
+    {
+      "dimension": "post_kit",
+      "status": "partly",
+      "note": "The Flux draft is now one claim with the attributed number; 'held by accounts' is ambiguous (new gap)."
+    },
+    {
+      "dimension": "documentation",
+      "status": "closed",
+      "note": "STATE and HANDOFF record round four and point to round five. ROADMAP, added after the repair, contradicts them (new gap)."
+    }
+  ],
+  "round_4": {
+    "reviewed_head": "8c196668e22ab63f429299caf3ab0edd2ccaae5d",
+    "reviewed_at": "2026-11-28T19:05:55Z",
+    "scores": {
+      "answer": 9,
+      "evidence": 10,
+      "reproducibility": 10,
+      "usefulness": 9,
+      "completeness": 9,
+      "documentation": 9,
+      "post_kit": 9,
+      "code": 9
+    },
+    "overall": 9,
+    "gaps": [
+      {
+        "dimension": "completeness",
+        "issue": "Flux borrower attribution is the one open quantity an agent can still close with keyless reads. RESULTS and the Flux draft say how much of the pinned $8,681,335.92 fUSDC debt was secured by OUSG 'remains unverified'. The pinned Comptroller already shows fOUSG was the only market with a nonzero collateral factor (0x0cc47f20295c0000 = 92%), and the study correctly notes that factors at the pin do not prove what secured older loans.",
+        "fix": "Enumerate fUSDC Borrow events up to the Ethereum pin (block 26,093,737), then for each borrower read borrowBalanceStored, getAssetsIn and fOUSG balanceOf/getAccountSnapshot at the pin. Report the debt held by accounts whose only entered collateral was fOUSG, add the fixture to SHA256SUMS and the replay, and rewrite the Flux draft as one claim with that number.",
+        "owner": "agent"
+      },
+      {
+        "dimension": "code",
+        "issue": "The new Nest dust rule has no synthetic boundary test. Two single-line mutants survive the 56-test suite: fee >= 100,000 pips changed to >, and max(fee over quotes) changed to min. Both are equivalent on the pinned data (both Nest quotes are 500 pips), so no published number moves, but the rule that splits $90.49m from $15.04m for Nest is unprotected. The Midas rule has edge tests; the separate Nest code path does not.",
+        "fix": "In tests/test_kill_test.py add Nest route cases mirroring test_midas_dust_sensitivity_uses_fee_and_quoted_size: one quote at 99,999 and one at 100,000 pips (dust only at 100,000, and only if either quote crosses), and a size quote whose output at the small-quote price is $99.99 vs $100.",
+        "owner": "agent"
+      },
+      {
+        "dimension": "answer",
+        "issue": "The README lead is accurate but carries seven numbers in three sentences, and it rounds lower bounds down without saying so: kill_test.py gives 0.98578% and 6.7892% (2.6773%), printed as 0.98%, 6.78% and 2.67%. RESULTS says 'rounded-down lower bound' once; a reader recomputing from the README gets 0.99% and 6.79%.",
+        "fix": "Cut the lead to the verdict sentence plus one conditional (direct share unresolved at 5%; at least 6.78% only if Anchorage's attested Solana and Aptos legs count). Add 'lower bounds rounded down' after the first percentage, or print three decimals.",
+        "owner": "agent"
+      },
+      {
+        "dimension": "post_kit",
+        "issue": "The Flux draft has four sentences and ends on a hedge ('How much of the existing debt was secured by OUSG remains unverified'). The claim is true, but the point is not visible at a glance and the last sentence reads like a footnote.",
+        "fix": "After the attribution read above, restate as one claim with the attributed number. Without it, cut to two sentences: '$8.68M of USDC was on loan from Flux on Sept 30, 2026, and OUSG was the only asset that counted as collateral. Only allow-listed liquidators can seize OUSG.'",
+        "owner": "agent"
+      },
+      {
+        "dimension": "documentation",
+        "issue": "STATE.md and HANDOFF.md open with 'retry the independent round-four Opus review'. That is now done; they will be stale as soon as this record lands.",
+        "fix": "Record round four (9/10 at 8c19666) in STATE and HANDOFF, make the next action the agent gaps above, and keep the NOT DONE list as is.",
+        "owner": "agent"
+      }
+    ]
+  },
   "round_3_gap_status": [
     {
       "dimension": "code",
@@ -168,6 +236,11 @@
       "round": 4,
       "overall": 9,
       "head": "8c196668e22ab63f429299caf3ab0edd2ccaae5d"
+    },
+    {
+      "round": 5,
+      "overall": 8,
+      "head": "a496225e1038ddb911395158b180436f9d2b92bf"
     }
   ]
 }

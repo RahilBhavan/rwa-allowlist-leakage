@@ -2,6 +2,64 @@
 
 Rounds are listed newest first. The dashboard reads the current scores from [`QUALITY.json`](../QUALITY.json). The round-1 gap list is in the version of `QUALITY.json` committed at `af9e1bd`, and the round-2 gap list in the version committed at `c7cb413`.
 
+## Round 4
+
+- Rubric version: 1
+- Reviewed head: `8c196668e22ab63f429299caf3ab0edd2ccaae5d`, clean tree, equal to `origin/main` (checked with `git ls-remote`). The research commit is `393df3d`; `8c19666` changes only STATE and HANDOFF.
+- Reviewer: claude-opus-5-5. The builder was GPT-6.2 Sol, so the reviewer comes from a different model family. Fresh pass: every check below was rerun and the mutation probe is new.
+- Reviewed at: 2026-11-28T19:05:55Z
+- Scope: read-only except `QUALITY.json` and this file. Keyless public RPC only, run through the maintainer's workload gate. No posting, keys, paid APIs or timers.
+
+**Overall 9/10 (rounds: 5, 7, 8, 9).** Every round-three gap is closed. Stellar BENJI is now reconciled against both SEC filings and labelled correctly, Nest is pinned, and the candidate table carries evidence. What keeps it from 10 is small and agent-owned: the Flux debt is still unattributed, and the new Nest dust rule has no boundary test.
+
+### Scores
+
+| Dimension | R3 | R4 | One-line reason |
+| --- | ---: | ---: | --- |
+| Answer | 9 | 9 | Both verdicts and the attested-leg conditional are in the lead. It is dense (seven numbers), and lower bounds are rounded down without saying so in the README (0.9858% printed as 0.98%, 6.789% as 6.78%). |
+| Evidence | 8 | 10 | The Stellar trust-line sum is set against the September and October N-MFP3 share counts, the October readback is pinned and hashed, and 58.69% is labelled as a share of trust-line units. Every number I traced matched. |
+| Reproducibility | 10 | 10 | 24 checksums OK; 56/56 tests on 3.10, 3.12 and 3.14; holder audit, kill test and card check pass; live replay of the new market-controls fixture matched 251/251. |
+| Usefulness | 9 | 9 | Evidence column and plausible crossing sets make the open verdict actionable. The direct interval is still 0.98–62.20%, and Flux attribution would add a usable number. |
+| Completeness | 9 | 9 | Nest hooks, authority, pool identity, quotes and transfer simulation are pinned. Flux per-borrower attribution is open and doable with keyless reads. |
+| Documentation | 8 | 9 | DONE / PARTLY DONE / NOT DONE restored; REACH fixed. STATE and HANDOFF open with the round-four retry, which this record supersedes. |
+| Post kit | 9 | 9 | The Flux draft now rests on the pinned collateral-factor read. It has four sentences and ends on a hedge. |
+| Code | 8 | 9 | All round-three survivors are killed. My 14 new mutants: 12 killed; 2 survive in the Nest dust rule (equivalent on this data). |
+| **Overall (lowest)** | **8** | **9** | |
+
+### What I ran
+
+| Check | Result |
+| --- | --- |
+| `sha256sum -c evidence/SHA256SUMS` | All OK |
+| `python3 -m unittest discover -s tests` on 3.14.8, 3.12, 3.10 | 56/56 pass on each |
+| `holder_audit.py`, `kill_test.py`, `check_post_card.py` | Exit 0. Direct $90,485,300.80, share 0.985780–62.199689%, `inconclusive`, shortfall $368,467,594.01. Custody-inclusive lower 6.78917%; without Solana/Aptos 2.67727%; without dust $15,043,210.42. Card: 12 words, hashes match. |
+| `workload_budget.py run -- replay_evidence.py --workers 1 --fixture pinned-market-controls-2026-09-30` | 251 match, 0 mismatch, 0 error |
+| Spot check: Franklin October readback | B.4 $833,554,415.30 and B.5 833,590,155.07 match HOLDERS. |
+| Spot check: Flux fOUSG collateral factor | Raw `markets()` word `0x0cc47f20295c0000` = 0.92e18; the four other markets return 0. Matches RESULTS. |
+| Spot check: attested legs | 231,923,254 + 145,511,027 less $1 each = $377,434,279, matches `attested_only_backing_usd`. |
+| Spot check: mTBILL draft | Quote 0.0629 mTBILL × NAV 1.0737 = $0.0675 at 790,000 pips (79%). Draft says "under $0.07 … 79%". |
+
+### Mutation probe (14 new single-line mutants, reverted)
+
+Killed (12): Nest USD without NAV, Nest dust `or`→`and`, `DUST_MIN_QUOTED_USD` 100→1000, lower bound over floor, verdict `>=`→`>`, attested not subtracted, Nest supply cap inverted, small-quote ratio inverted, Nest hook-pause guard, transfer-simulation guard, Midas dust `or`→`and`, custody dropped from strict exclusions.
+Survived (2, both equivalent on pinned data because both Nest quotes are 500 pips): Nest fee `>=`→`>` and `max`→`min` across quotes.
+
+### Round-3 gaps
+
+| Gap | Status |
+| --- | --- |
+| Code: surviving mutants, untested guards | Closed |
+| Evidence: Stellar vs SEC shares | Closed |
+| Documentation: stale STATE/HANDOFF, headings, REACH | Closed (STATE/HANDOFF superseded by this record) |
+| Usefulness: no plausibility signal | Closed |
+| Completeness: Nest controls not pinned | Closed |
+| Answer: conditional missing from lead | Closed |
+| Post kit: Flux collateral scope | Closed |
+
+### Remaining gaps
+
+Agent: (1) attribute the $8.68M fUSDC debt per borrower at block 26,093,737 and restate the Flux draft as one claim; (2) add Nest dust boundary tests; (3) shorten the README lead and say that lower bounds are rounded down; (4) update STATE/HANDOFF for round four. Rahil: lead estimand, USDtb card, posting. Details in `QUALITY.json`.
+
 ## Round 3 (final)
 
 - Rubric version: 1

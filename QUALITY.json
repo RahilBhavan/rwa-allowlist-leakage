@@ -1,69 +1,153 @@
 {
   "rubric_version": 1,
-  "round": 3,
+  "round": 4,
   "reviewer": "claude-opus-5-5",
-  "reviewed_head": "6f4b801dd43d47050c46e234c889512ce0b9519c",
-  "reviewed_at": "2026-11-27T04:39:56Z",
+  "reviewed_head": "8c196668e22ab63f429299caf3ab0edd2ccaae5d",
+  "reviewed_at": "2026-11-28T19:05:55Z",
   "scores": {
     "answer": 9,
-    "evidence": 8,
+    "evidence": 10,
     "reproducibility": 10,
     "usefulness": 9,
     "completeness": 9,
-    "documentation": 8,
+    "documentation": 9,
     "post_kit": 9,
-    "code": 8
+    "code": 9
   },
-  "overall": 8,
+  "overall": 9,
   "gaps": [
     {
-      "dimension": "code",
-      "issue": "I ran a fresh probe of 36 single-line mutants that the builder had not listed. 24 survived the full 40-test suite. Four of the survivors change published output with no test failing. (1) Replacing the per-fund floor max() in calculate() with the issuer floor moves the BUIDL floor from $975.38m to $548.53m and the USYC floor from $2.376bn to $2.300bn. That moves the basket floor from $4.907bn to $4.405bn, unresolved coverage at the floor from $1.351bn to $0.848bn and slack from $4.272bn to $4.774bn. All three are published in RESULTS, as is the 1.77% floor ratio. The only test asserts an identity that the mutant preserves. (2) Valuing OUSG exclusions at the high NAV instead of the low NAV moves the direct upper bound from 0.62199688 to 0.62199352, but the test only checks 0.6219 < upper < 0.6220. (3) Removing the max(ZERO, ...) clamp makes the custody-inclusive shortfall -$160.41m. (4) Setting the BENJI exclusion mark to $1 changes balances, but only by an amount near rounding. The other 20 survivors are input guards that no corrupted-copy case trips. In load_evidence: the read's block parameter, the successor block number and block timestamp, the Curve coin-address match, the Frax deposit destination match, the RPC cutoff field, USYC NAV > 0, and the Franklin filing's report period, class and B.5 share count. In ousg_model: the OUSG mark timestamp set. In gated_receipt: the underlying-identity check. In calculate(): duplicate fund, floor/ceiling order, nonpositive position and unknown kind. In the STBL credit: the net-deposit cap, which does not bind on this data. In check_post_card: the PNG header and size checks and the single-claim (len(claims) != 1) check. In compare_rpc: the eth_getLogs length check, so a live response with an extra log still matches. I re-probed eight of the builder's 15 listed mutants, and all eight are killed as claimed.",
-      "fix": "In tests/test_kill_test.py, assert the published floor figures exactly: denominator_floor_usd 4907248681.91, unclassified_at_floor_usd 1350866876.34 and denominator_slack_usd 4271809214.24. Also assert the per-fund BUIDL floor 975383966.17. Quantize direct share_upper to 1e-6 and assert 0.621997. Assert that the custody-inclusive shortfall_usd_to_cutoff is 0. Add one corrupted-copy case per surviving guard to test_guards_reject_corrupt_copied_evidence: params[-1] block, successor number, block timestamp, a curve_coin_N result, the frax_buidl params destination, rpc cutoff, usyc_nav answer = 0, Franklin report_period, class and item_b5_shares, a missing Ondo mark, and the flux_underlying result. Add calculate() unit cases for duplicate fund, floor > ceiling, usd = 0 and unknown kind. In tests/test_post_card.py, add cases for a corrupted PNG header or size with an updated receipt hash, and for two '> ' claim lines. In tests/test_evidence_verifiers.py, add an eth_getLogs case where the live response has one extra log.",
-      "owner": "agent"
-    },
-    {
-      "dimension": "evidence",
-      "issue": "HOLDERS.md 'Current Stellar BENJI' reports 1,325,203,561.98 BENJI in positive Stellar trust lines on November 27, 2026, and says the top three accounts hold 58.69%. Horizon's /assets endpoint confirms this: 1,325,203,536.85 authorized plus 25.13 unauthorized across 2,576 accounts. That is 1.98 times the 667,967,346.67 FOBXX shares in the September N-MFP3 used as the BENJI denominator. It is also 1.59 times the 833,590,155.07 shares in Franklin's October 31 N-MFP3 (accession 0002071691-26-025490, filed 2026-11-06, same series S000067043 and class C000215714, one share class). The docs never compare these numbers. Either the fund grew by more than $490m in November, or Stellar trust-line balances include something other than outstanding shares, such as issuer or distribution inventory. Until that is explained, the 58.69% concentration can't be read as holder concentration. The open question also affects how a reader should treat the $585.39m BENJI-residual candidate row.",
-      "fix": "Add a reconciliation paragraph beside the Stellar table that sets the trust-line sum against the September and October N-MFP3 share counts. Add the October filing readback (B.4 $833,554,415.30, B.5 833,590,155.07 shares) to evidence/ with a SHA256SUMS entry. Check whether the top trust lines are issuer-operated, using Franklin's stellar.toml ACCOUNTS list and each account's home_domain. Record each as resolved or unresolved. Until reconciled, label the 58.69% as a share of trust-line units, not of fund shares or holders.",
-      "owner": "agent"
-    },
-    {
-      "dimension": "documentation",
-      "issue": "STATE.md's next action reads 'independently verify the round-two working tree, commit and push the verified slice'. HANDOFF.md opens with 'This working tree contains the repair for Astra to verify'. Both are stale: 6f4b801 is committed and equals origin/main, which I confirmed with git ls-remote. HANDOFF also dropped the DONE / PARTLY DONE / NOT DONE status headings that BRIEF.md requires and that the round-one HANDOFF had. The REACH.md BUIDL diagram still says 'BUIDL-I Ethereum rank-2 Safe [112.91m, operator and backing link unresolved]'. HOLDERS.md:182 and RESULTS say the organization is corroborated as Crypto Relief's donation Safe. I confirmed that the exact address appears on cryptorelief.in/donate.",
-      "fix": "Rewrite STATE.md's first line to say what is actually next: the agent gaps listed here, then Rahil's three decisions. Restate HANDOFF's opening as 'Published at 6f4b801; round 3 scored it 8/10'. Restore the DONE / PARTLY DONE / NOT DONE headings, with the unresolved registers, bridge deduplication and depth under NOT DONE. Change the REACH line to 'Crypto Relief donation Safe [112.91m; downstream backing unresolved]'.",
-      "owner": "agent"
-    },
-    {
-      "dimension": "usefulness",
-      "issue": "The 'What would move the direct verdict' table ranks lots by size only, with no indication of evidence for or against a wrapper role. The featured crossing combination, Grove + Crypto Relief = $232.23m against the $210.41m deployment-scenario shortfall, depends on a lot that the study's own evidence identifies as a charity's donation wallet. Other combinations of identified lots with no contrary evidence also cross that shortfall but go unstated. Examples: Grove $119.32m + XRPL OUSG trust lines $187.41m, or Grove + Optimism Safe + OUSG Safes + Frax = $236.93m. A risk reader therefore cannot see which unresolved positions are the plausible verdict-movers.",
-      "fix": "Add a column with the current evidence on each lot's role. For example, Crypto Relief: 'first-party donation wallet; no wrapper evidence'. Grove: 'allocator credit line; receipt unverified'. Lead the combinations paragraph with the smallest crossing set made of lots that have no contrary evidence, and note separately that the donation-Safe combination is unlikely.",
-      "owner": "agent"
-    },
-    {
       "dimension": "completeness",
-      "issue": "The Plume Nest nTBILL/nBASIS secondary route at the pin is unresolved. HOLDERS cites only offering terms and current docs. No pinned transfer-control read was attempted on the Plume share tokens. The Optimism BUIDL and Ethereum USYC Safe operators remain unresolved after the explorer and issuer sources were tried, as documented. The September non-EVM registers cannot be reconstructed from public data. That is a documented limit, not a gap.",
-      "fix": "Using the keyless Plume RPC at the round-one pinned block, read the nTBILL and nBASIS share tokens' transfer-hook, authority or allowlist state and record the calldata and results in a readback fixture. Mark Nest as either 'transfer gated at pin' or 'transferable at pin; no venue found', and add the query tried for a Plume DEX pool.",
+      "issue": "Flux borrower attribution is the one open quantity an agent can still close with keyless reads. RESULTS and the Flux draft say how much of the pinned $8,681,335.92 fUSDC debt was secured by OUSG 'remains unverified'. The pinned Comptroller already shows fOUSG was the only market with a nonzero collateral factor (0x0cc47f20295c0000 = 92%), and the study correctly notes that factors at the pin do not prove what secured older loans.",
+      "fix": "Enumerate fUSDC Borrow events up to the Ethereum pin (block 26,093,737), then for each borrower read borrowBalanceStored, getAssetsIn and fOUSG balanceOf/getAccountSnapshot at the pin. Report the debt held by accounts whose only entered collateral was fOUSG, add the fixture to SHA256SUMS and the replay, and rewrite the Flux draft as one claim with that number.",
+      "owner": "agent"
+    },
+    {
+      "dimension": "code",
+      "issue": "The new Nest dust rule has no synthetic boundary test. Two single-line mutants survive the 56-test suite: fee >= 100,000 pips changed to >, and max(fee over quotes) changed to min. Both are equivalent on the pinned data (both Nest quotes are 500 pips), so no published number moves, but the rule that splits $90.49m from $15.04m for Nest is unprotected. The Midas rule has edge tests; the separate Nest code path does not.",
+      "fix": "In tests/test_kill_test.py add Nest route cases mirroring test_midas_dust_sensitivity_uses_fee_and_quoted_size: one quote at 99,999 and one at 100,000 pips (dust only at 100,000, and only if either quote crosses), and a size quote whose output at the small-quote price is $99.99 vs $100.",
       "owner": "agent"
     },
     {
       "dimension": "answer",
-      "issue": "The README lead is accurate and gives both verdicts. It is still dense ('direct contracts backed publicly quotable tokens with $86.67 million of fund assets'), and the lead never says what the 6.74% is conditional on. Readers have to go to the Results bullets to learn that $377.43m of it comes from Anchorage's attested Solana and Aptos legs. Without those legs the lower share is 2.63%.",
-      "fix": "Add a parenthetical to the lead sentence, for example: 'at least 6.74% if Anchorage's attested Solana and Aptos reserve legs are counted (2.63% on pinned balances alone)'. Optionally replace 'direct contracts backed publicly quotable tokens with' with 'three contracts held $86.67m of fund units behind tokens anyone could buy'.",
+      "issue": "The README lead is accurate but carries seven numbers in three sentences, and it rounds lower bounds down without saying so: kill_test.py gives 0.98578% and 6.7892% (2.6773%), printed as 0.98%, 6.78% and 2.67%. RESULTS says 'rounded-down lower bound' once; a reader recomputing from the README gets 0.99% and 6.79%.",
+      "fix": "Cut the lead to the verdict sentence plus one conditional (direct share unresolved at 5%; at least 6.78% only if Anchorage's attested Solana and Aptos legs count). Add 'lower bounds rounded down' after the first percentage, or print three decimals.",
       "owner": "agent"
     },
     {
       "dimension": "post_kit",
-      "issue": "The Flux draft says 'the gate matters to USDC lenders when a loan backed by OUSG defaults'. The pinned evidence does not show whether OUSG was the only collateral enabled for fUSDC borrowers at the pin, so a reader cannot tell how much of the $8.68M the gate actually covers. RESULTS says borrower-level attribution is open.",
-      "fix": "Read the pinned Comptroller's getAllMarkets() and markets(address).collateralFactorMantissa at the Flux pin. If fOUSG is the only market with a nonzero collateral factor, rewrite the draft as 'all $8.68M was borrowed against OUSG, which only eligible liquidators can seize'. Otherwise state the OUSG-backed share or keep the conditional wording. Link the read from RESULTS.",
+      "issue": "The Flux draft has four sentences and ends on a hedge ('How much of the existing debt was secured by OUSG remains unverified'). The claim is true, but the point is not visible at a glance and the last sentence reads like a footnote.",
+      "fix": "After the attribution read above, restate as one claim with the attributed number. Without it, cut to two sentences: '$8.68M of USDC was on loan from Flux on Sept 30, 2026, and OUSG was the only asset that counted as collateral. Only allow-listed liquidators can seize OUSG.'",
+      "owner": "agent"
+    },
+    {
+      "dimension": "documentation",
+      "issue": "STATE.md and HANDOFF.md open with 'retry the independent round-four Opus review'. That is now done; they will be stale as soon as this record lands.",
+      "fix": "Record round four (9/10 at 8c19666) in STATE and HANDOFF, make the next action the agent gaps above, and keep the NOT DONE list as is.",
       "owner": "agent"
     }
   ],
   "rahil_decisions": [
-    "Choose the public lead estimand: the contract-only direct share (0.94-62.20%, unresolved at 5%) or the custody-inclusive share (at least 6.74%, which counts USDtb's reserves and clears 5% conditional on Anchorage's attested Solana and Aptos legs and the modeled ceiling).",
-    "Approve or decline the Proofline USDtb card (docs/figures/usdtb-buidl.png). Choose which, if any, of the four drafts in posts/DRAFTS.md to post on X. Agents do not post.",
-    "Already done, no action needed: public GitHub publication (origin/main = 6f4b801) and the MIT license for original code. No date-dependent ('time') items are pending."
+    "Choose the public lead estimand: the contract-only direct share (0.98-62.20%, unresolved at 5%) or the custody-inclusive share (at least 6.78%, conditional on Anchorage's attested Solana and Aptos legs).",
+    "Approve or decline the Proofline USDtb card (docs/figures/usdtb-buidl.png) and choose which, if any, of the four drafts in posts/DRAFTS.md to post. Agents do not post.",
+    "Already done, no action needed: public GitHub repository and MIT license. No date-dependent items are pending."
   ],
+  "round_3_gap_status": [
+    {
+      "dimension": "code",
+      "status": "closed",
+      "note": "Exact floor, slack, BUIDL floor, six-decimal upper and zero custody shortfall are asserted; the named guards have corrupted-copy cases. My fresh 14-mutant probe killed 12; the 2 survivors are equivalent on the data (new gap)."
+    },
+    {
+      "dimension": "evidence",
+      "status": "closed",
+      "note": "Stellar trust-line sum is set against September and October N-MFP3 share counts (1.98x, 1.59x), the October readback is pinned and hashed, top-three accounts checked against stellar.toml and home_domain, and 58.69% is relabelled as a share of trust-line units."
+    },
+    {
+      "dimension": "documentation",
+      "status": "closed",
+      "note": "DONE / PARTLY DONE / NOT DONE restored, REACH now names the Crypto Relief donation Safe. STATE/HANDOFF were current until this review (new gap)."
+    },
+    {
+      "dimension": "usefulness",
+      "status": "closed",
+      "note": "Candidate table carries an evidence-and-limit column; combinations lead with lots that have no contrary evidence and flag the donation-Safe combination as weak."
+    },
+    {
+      "dimension": "completeness",
+      "status": "closed",
+      "note": "Nest nTBILL/nBASIS hooks, vault authority, Rooster pool identity, quotes and a simulated transfer are pinned. My live replay of the new fixture matched 251/251 reads."
+    },
+    {
+      "dimension": "answer",
+      "status": "closed",
+      "note": "The lead now states the 6.78% conditional on the attested legs and gives 2.67% on pinned balances alone."
+    },
+    {
+      "dimension": "post_kit",
+      "status": "closed",
+      "note": "Comptroller getAllMarkets and markets() read at the pin; the draft states fOUSG was the only collateral market and correctly does not claim origination attribution."
+    }
+  ],
+  "round_3": {
+    "reviewed_head": "6f4b801dd43d47050c46e234c889512ce0b9519c",
+    "reviewed_at": "2026-11-27T04:39:56Z",
+    "scores": {
+      "answer": 9,
+      "evidence": 8,
+      "reproducibility": 10,
+      "usefulness": 9,
+      "completeness": 9,
+      "documentation": 8,
+      "post_kit": 9,
+      "code": 8
+    },
+    "overall": 8,
+    "gaps": [
+      {
+        "dimension": "code",
+        "issue": "I ran a fresh probe of 36 single-line mutants that the builder had not listed. 24 survived the full 40-test suite. Four of the survivors change published output with no test failing. (1) Replacing the per-fund floor max() in calculate() with the issuer floor moves the BUIDL floor from $975.38m to $548.53m and the USYC floor from $2.376bn to $2.300bn. That moves the basket floor from $4.907bn to $4.405bn, unresolved coverage at the floor from $1.351bn to $0.848bn and slack from $4.272bn to $4.774bn. All three are published in RESULTS, as is the 1.77% floor ratio. The only test asserts an identity that the mutant preserves. (2) Valuing OUSG exclusions at the high NAV instead of the low NAV moves the direct upper bound from 0.62199688 to 0.62199352, but the test only checks 0.6219 < upper < 0.6220. (3) Removing the max(ZERO, ...) clamp makes the custody-inclusive shortfall -$160.41m. (4) Setting the BENJI exclusion mark to $1 changes balances, but only by an amount near rounding. The other 20 survivors are input guards that no corrupted-copy case trips. In load_evidence: the read's block parameter, the successor block number and block timestamp, the Curve coin-address match, the Frax deposit destination match, the RPC cutoff field, USYC NAV > 0, and the Franklin filing's report period, class and B.5 share count. In ousg_model: the OUSG mark timestamp set. In gated_receipt: the underlying-identity check. In calculate(): duplicate fund, floor/ceiling order, nonpositive position and unknown kind. In the STBL credit: the net-deposit cap, which does not bind on this data. In check_post_card: the PNG header and size checks and the single-claim (len(claims) != 1) check. In compare_rpc: the eth_getLogs length check, so a live response with an extra log still matches. I re-probed eight of the builder's 15 listed mutants, and all eight are killed as claimed.",
+        "fix": "In tests/test_kill_test.py, assert the published floor figures exactly: denominator_floor_usd 4907248681.91, unclassified_at_floor_usd 1350866876.34 and denominator_slack_usd 4271809214.24. Also assert the per-fund BUIDL floor 975383966.17. Quantize direct share_upper to 1e-6 and assert 0.621997. Assert that the custody-inclusive shortfall_usd_to_cutoff is 0. Add one corrupted-copy case per surviving guard to test_guards_reject_corrupt_copied_evidence: params[-1] block, successor number, block timestamp, a curve_coin_N result, the frax_buidl params destination, rpc cutoff, usyc_nav answer = 0, Franklin report_period, class and item_b5_shares, a missing Ondo mark, and the flux_underlying result. Add calculate() unit cases for duplicate fund, floor > ceiling, usd = 0 and unknown kind. In tests/test_post_card.py, add cases for a corrupted PNG header or size with an updated receipt hash, and for two '> ' claim lines. In tests/test_evidence_verifiers.py, add an eth_getLogs case where the live response has one extra log.",
+        "owner": "agent"
+      },
+      {
+        "dimension": "evidence",
+        "issue": "HOLDERS.md 'Current Stellar BENJI' reports 1,325,203,561.98 BENJI in positive Stellar trust lines on November 27, 2026, and says the top three accounts hold 58.69%. Horizon's /assets endpoint confirms this: 1,325,203,536.85 authorized plus 25.13 unauthorized across 2,576 accounts. That is 1.98 times the 667,967,346.67 FOBXX shares in the September N-MFP3 used as the BENJI denominator. It is also 1.59 times the 833,590,155.07 shares in Franklin's October 31 N-MFP3 (accession 0002071691-26-025490, filed 2026-11-06, same series S000067043 and class C000215714, one share class). The docs never compare these numbers. Either the fund grew by more than $490m in November, or Stellar trust-line balances include something other than outstanding shares, such as issuer or distribution inventory. Until that is explained, the 58.69% concentration can't be read as holder concentration. The open question also affects how a reader should treat the $585.39m BENJI-residual candidate row.",
+        "fix": "Add a reconciliation paragraph beside the Stellar table that sets the trust-line sum against the September and October N-MFP3 share counts. Add the October filing readback (B.4 $833,554,415.30, B.5 833,590,155.07 shares) to evidence/ with a SHA256SUMS entry. Check whether the top trust lines are issuer-operated, using Franklin's stellar.toml ACCOUNTS list and each account's home_domain. Record each as resolved or unresolved. Until reconciled, label the 58.69% as a share of trust-line units, not of fund shares or holders.",
+        "owner": "agent"
+      },
+      {
+        "dimension": "documentation",
+        "issue": "STATE.md's next action reads 'independently verify the round-two working tree, commit and push the verified slice'. HANDOFF.md opens with 'This working tree contains the repair for Astra to verify'. Both are stale: 6f4b801 is committed and equals origin/main, which I confirmed with git ls-remote. HANDOFF also dropped the DONE / PARTLY DONE / NOT DONE status headings that BRIEF.md requires and that the round-one HANDOFF had. The REACH.md BUIDL diagram still says 'BUIDL-I Ethereum rank-2 Safe [112.91m, operator and backing link unresolved]'. HOLDERS.md:182 and RESULTS say the organization is corroborated as Crypto Relief's donation Safe. I confirmed that the exact address appears on cryptorelief.in/donate.",
+        "fix": "Rewrite STATE.md's first line to say what is actually next: the agent gaps listed here, then Rahil's three decisions. Restate HANDOFF's opening as 'Published at 6f4b801; round 3 scored it 8/10'. Restore the DONE / PARTLY DONE / NOT DONE headings, with the unresolved registers, bridge deduplication and depth under NOT DONE. Change the REACH line to 'Crypto Relief donation Safe [112.91m; downstream backing unresolved]'.",
+        "owner": "agent"
+      },
+      {
+        "dimension": "usefulness",
+        "issue": "The 'What would move the direct verdict' table ranks lots by size only, with no indication of evidence for or against a wrapper role. The featured crossing combination, Grove + Crypto Relief = $232.23m against the $210.41m deployment-scenario shortfall, depends on a lot that the study's own evidence identifies as a charity's donation wallet. Other combinations of identified lots with no contrary evidence also cross that shortfall but go unstated. Examples: Grove $119.32m + XRPL OUSG trust lines $187.41m, or Grove + Optimism Safe + OUSG Safes + Frax = $236.93m. A risk reader therefore cannot see which unresolved positions are the plausible verdict-movers.",
+        "fix": "Add a column with the current evidence on each lot's role. For example, Crypto Relief: 'first-party donation wallet; no wrapper evidence'. Grove: 'allocator credit line; receipt unverified'. Lead the combinations paragraph with the smallest crossing set made of lots that have no contrary evidence, and note separately that the donation-Safe combination is unlikely.",
+        "owner": "agent"
+      },
+      {
+        "dimension": "completeness",
+        "issue": "The Plume Nest nTBILL/nBASIS secondary route at the pin is unresolved. HOLDERS cites only offering terms and current docs. No pinned transfer-control read was attempted on the Plume share tokens. The Optimism BUIDL and Ethereum USYC Safe operators remain unresolved after the explorer and issuer sources were tried, as documented. The September non-EVM registers cannot be reconstructed from public data. That is a documented limit, not a gap.",
+        "fix": "Using the keyless Plume RPC at the round-one pinned block, read the nTBILL and nBASIS share tokens' transfer-hook, authority or allowlist state and record the calldata and results in a readback fixture. Mark Nest as either 'transfer gated at pin' or 'transferable at pin; no venue found', and add the query tried for a Plume DEX pool.",
+        "owner": "agent"
+      },
+      {
+        "dimension": "answer",
+        "issue": "The README lead is accurate and gives both verdicts. It is still dense ('direct contracts backed publicly quotable tokens with $86.67 million of fund assets'), and the lead never says what the 6.74% is conditional on. Readers have to go to the Results bullets to learn that $377.43m of it comes from Anchorage's attested Solana and Aptos legs. Without those legs the lower share is 2.63%.",
+        "fix": "Add a parenthetical to the lead sentence, for example: 'at least 6.74% if Anchorage's attested Solana and Aptos reserve legs are counted (2.63% on pinned balances alone)'. Optionally replace 'direct contracts backed publicly quotable tokens with' with 'three contracts held $86.67m of fund units behind tokens anyone could buy'.",
+        "owner": "agent"
+      },
+      {
+        "dimension": "post_kit",
+        "issue": "The Flux draft says 'the gate matters to USDC lenders when a loan backed by OUSG defaults'. The pinned evidence does not show whether OUSG was the only collateral enabled for fUSDC borrowers at the pin, so a reader cannot tell how much of the $8.68M the gate actually covers. RESULTS says borrower-level attribution is open.",
+        "fix": "Read the pinned Comptroller's getAllMarkets() and markets(address).collateralFactorMantissa at the Flux pin. If fOUSG is the only market with a nonzero collateral factor, rewrite the draft as 'all $8.68M was borrowed against OUSG, which only eligible liquidators can seize'. Otherwise state the OUSG-backed share or keep the conditional wording. Link the read from RESULTS.",
+        "owner": "agent"
+      }
+    ]
+  },
   "history": [
     {
       "round": 1,
@@ -79,6 +163,11 @@
       "round": 3,
       "overall": 8,
       "head": "6f4b801dd43d47050c46e234c889512ce0b9519c"
+    },
+    {
+      "round": 4,
+      "overall": 9,
+      "head": "8c196668e22ab63f429299caf3ab0edd2ccaae5d"
     }
   ]
 }

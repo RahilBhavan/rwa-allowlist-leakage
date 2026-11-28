@@ -85,3 +85,10 @@ Scores rose from 5 to 7 to 8. The three-round limit closes this loop. The third 
 - **Nest dust rule tested at its boundary.** The fee comparison (`>= 100,000` pips), the maximum over quoted fees and the $100 quoted-size limit each have a synthetic case. The two mutants the round-four review found (`>=` to `>`, `max` to `min`) now fail. No published number changed.
 - **Lower bounds stated as rounded down.** The README lead now says so and carries one conditional instead of seven numbers. Unrounded values are 0.98578%, 6.7892% and 2.6773%.
 - STATE and HANDOFF now record round four (9/10 at `8c19666`). The next step is the round-five independent review.
+
+## 2026-11-28 UTC — Round-five repair
+
+- **Flux guards and replay tiling tested.** Corrupted copies now trip each guard the review found untested: code before the first block, the code type, duplicate events, the `getAssetsIn` offset, snapshot and liquidity errors, a debt gap of 5 and 200 ppm, and a borrower in shortfall. The replay groups must tile the scan with no gap or overlap, and an event on a group's last block must be included. All 15 mutants from the round-five review are killed (5 were before). No published number changed.
+- **Draft wording.** The Flux draft says the loans were *owed by* OUSG-pledging accounts, not held by them.
+- **Depth ladder added.** `scripts/fetch_depth.py` quotes each priced route at $1, $1m, $10m and $50m at the September pins. Reach is output divided by the one-unit output. The USD0 pool reaches $404k, the STBL pool $128k, nBASIS $894 and nTBILL $60 at any of the three sizes. A single trade reaches $0.53m of the $15.04m that survives the dust filter and of the $18.85m held behind the four laddered routes. Midas ($71.64m, dust-only) is not laddered because its input is ETH and no ETH price is pinned. The $90.49m, $15.04m and 0.98%–62.20% figures are unchanged. [Results](RESULTS.md#depth-at-institutional-size)
+- **ROADMAP and origination label.** ROADMAP now records round five. Flux collateral at origination is relabelled “not attempted; keyless archive reads could close it”.

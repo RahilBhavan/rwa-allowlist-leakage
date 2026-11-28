@@ -16,10 +16,11 @@ python3 -m unittest discover -s tests -v
 python3 scripts/holder_audit.py
 python3 scripts/kill_test.py
 python3 scripts/flux_borrowers.py
+python3 scripts/depth_ladder.py
 python3 scripts/check_post_card.py
 ```
 
-The bounds measure economic backing under explicit supply and route assumptions. Fund ownership and primary redemption follow issuer terms. Incomplete registers and bridge mappings leave coverage open. Pinned quotes show access at tested sizes, and depth at institutional size remains unknown. [Method and live replay](docs/METHOD.md) · [Holder coverage](docs/HOLDERS.md) · [Redemption dependencies](docs/REACH.md) · [Sources and provenance](docs/SOURCES.md) · [Independent review history](docs/QUALITY.md)
+The bounds measure economic backing under explicit supply and route assumptions. Fund ownership and primary redemption follow issuer terms. Incomplete registers and bridge mappings leave coverage open. Pinned quotes at $1m, $10m and $50m show the counted pools are shallow: one trade reaches about $0.53m of the $15.04m that survives the dust filter. [Depth ladder](docs/RESULTS.md#depth-at-institutional-size). [Method and live replay](docs/METHOD.md) · [Holder coverage](docs/HOLDERS.md) · [Redemption dependencies](docs/REACH.md) · [Sources and provenance](docs/SOURCES.md) · [Independent review history](docs/QUALITY.md)
 
 Original code is [MIT-licensed](LICENSE). Third-party source material retains its own terms. [Public repository](https://github.com/RahilBhavan/rwa-allowlist-leakage)
 

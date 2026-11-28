@@ -120,6 +120,21 @@ Anchorage's examined report itemizes **$532,696,711 of BUIDL** backing USDtb acr
 
 The crvUSD/frxUSD pool held **5,441,463.32 frxUSD**, quoting **0.999470742651074479 frxUSD** for 1 crvUSD. The primary counted positions use the Midas, STBL, USD0, Nest and USDtb routes above. This frxUSD quote supports the reserve-attribution sensitivity. The evidence covers pool inventory and read-only quotes at the pin. Execution remains subject to token controls, and liquidity at size is unknown. This study follows dependence on reserve assets. Fund ownership, pass-through yield and primary redemption eligibility follow the applicable issuer and offering terms. [Pinned Ethereum capture](../evidence/evm-2026-09-30.json) · [frxUSD registry row](../evidence/curve-frxusd-pool.json) · [Issuer terms and pool code](SOURCES.md)
 
+### Depth at institutional size
+
+Each priced route was quoted at **$1**, **$1m**, **$10m** and **$50m** of input at the same September blocks (read-only `eth_call`, keyless public RPC). A route's *reach* is its output divided by its output for one unit of input: the input the output would have cost at the one-unit price. A quote that reverts, returns zero or exceeds the pool's own inventory would read "no fill". None did, because these pools return their whole inventory at a heavy discount instead of reverting. [Ladder fixture](../evidence/depth-ladder-2026-09-30.json) · `python3 scripts/depth_ladder.py`
+
+| Route | Counted for | Reach at $1m | Reach at $10m | Reach at $50m | Pool inventory, at the one-unit price |
+| --- | --- | ---: | ---: | ---: | ---: |
+| USD0 Curve pool | USYC treasury, $14.03m | $404,309 | $404,275 | $404,229 | $404,393 |
+| STBL USST Curve pool | OUSG, $1.00m | $127,972 | $127,991 | $127,991 | $128,030 |
+| Nest nBASIS Rooster pool | USTB on Plume, $11,066 | $894 | $894 | $894 | $898 |
+| Nest nTBILL Rooster pool | USTB on Plume, $3.80m, dust-only | $60 | $60 | $60 | $61 |
+| USDtb Curve pool | reserve attribution only | $999,875 | $9,900,600 | $10,482,481 | $10,484,874 |
+| frxUSD Curve pool | reserve attribution only | $999,858 | $5,440,528 | $5,442,850 | $5,444,345 |
+
+Capping each counted position at the most any one quote reaches leaves **$0.53m** (0.533m) of the **$18.85m** held behind these four routes. Of the **$15.04m** that survives the dust filter, which is the USD0, STBL and nBASIS positions, **$0.53m** (0.533m) is reachable. The $90.49m figure and the 0.98%–62.20% interval are unchanged: they count holdings, not what a buyer can reach in one trade. Midas ($71.64m, dust-only) is not laddered. Its input is ETH, no ETH price is pinned, and its only route carries a 79% LP fee at the tested size. Reach is an upper bound from one pool at a time. It ignores other venues, primary subscription and redemption, and a second trade through the same pool. The USD0 reach falls slightly from $1m to $50m. This study did not investigate why.
+
 ## Denominator sensitivity
 
 The gross basket uses fund-level values or wider proxies. Missing deployments and book-entry shares are covered to the extent the relevant disclosures include them. Parent fund holdings can overlap with a constituent fund's portfolio. The bounds rely on the following assumptions about scope, rounding and valuation. [Denominator method](METHOD.md#denominator-evidence)

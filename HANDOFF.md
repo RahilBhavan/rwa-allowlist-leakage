@@ -1,6 +1,6 @@
 # Reopened quality-loop handoff
 
-Round four scored research commit `8c19666` **9/10** ([record](docs/QUALITY.md)). This revision closes its agent-owned gaps: the Flux borrower-by-borrower attribution, Nest dust-rule boundary tests, a shorter README lead with lower bounds stated as rounded down, a one-claim Flux draft and current STATE and HANDOFF. The next step is the round-five independent review. Rahil chooses the public estimand, approves or declines the USDtb card and decides whether to post a draft. [Public repository](https://github.com/RahilBhavan/rwa-allowlist-leakage)
+Round five scored research commit `bbe322a` **8/10** ([record](docs/QUALITY.md)). This revision closes its agent-owned gaps: tests for every Flux guard and for the replay's log-window tiling, a corrected Flux draft (“owed by”), a ROADMAP that matches the repository, and a pinned depth ladder at $1m, $10m and $50m. The next step is the round-six independent review. Rahil chooses the public estimand, approves or declines the USDtb card and decides whether to post a draft. [Public repository](https://github.com/RahilBhavan/rwa-allowlist-leakage)
 
 ## DONE
 
@@ -11,6 +11,8 @@ Round four scored research commit `8c19666` **9/10** ([record](docs/QUALITY.md))
 - Preserved the public source URL, MIT license, card artifacts and existing quality records. The new public fixtures contain factual projections, hashes and publisher URLs. [Source register](docs/SOURCES.md) · [Checksums](evidence/SHA256SUMS)
 
 - Read every fUSDC borrower at Ethereum block 26,093,737. 122 `Borrow` events from 16 accounts since fUSDC deployment; seven still owed **8,681,335.925905 USDC** (within 0.0022 USDC of `totalBorrows()`), and all seven had pledged only fOUSG, so **100%** of the debt sat with OUSG-pledging accounts. One account owed **97.6%**. This is attribution at the pin, not at origination. No published backing number changed. [Flux result](docs/RESULTS.md#gated-collateral-and-open-lending) · [Fixture](evidence/flux-borrowers-2026-09-30.json)
+- Tested the Flux guards and the replay tiling. Corrupted copies now trip the code-before-first-block check, the code-type check, duplicate events, the `getAssetsIn` offset, snapshot and liquidity errors, 5 and 200 ppm debt gaps and a borrower in shortfall. The replay's ten groups must tile the scan with no hole, and an event on a group's last block must be compared. All 15 single-line mutants the round-five review described are killed (5 were). [Tests](tests/test_flux_borrowers.py)
+- Quoted every priced route at $1m, $10m and $50m at the September pins (USD0, STBL USST, Nest nBASIS and nTBILL, plus the USDtb and frxUSD pools used for attribution). The USD0 pool reaches **$404k**, the STBL pool **$128k**, nBASIS **$894** and nTBILL **$60** at any of the three sizes. One trade reaches **$0.53m** of the **$15.04m** that survives the dust filter. No published backing number changed. Midas is not laddered (ETH input, no pinned ETH price). 34 read-only calls on Ethereum and Plume, and both block brackets, are in the replay. [Depth ladder](docs/RESULTS.md#depth-at-institutional-size) · [Fixture](evidence/depth-ladder-2026-09-30.json)
 - Added a synthetic Nest boundary test: fee 99,999 against 100,000 pips, the highest fee over both quotes, and a quoted size worth $99.99 against $100. The two mutants round four found (`>=` to `>`, `max` to `min`) now fail. [Test](tests/test_kill_test.py)
 
 ## PARTLY DONE
@@ -21,8 +23,8 @@ Round four scored research commit `8c19666` **9/10** ([record](docs/QUALITY.md))
 ## NOT DONE
 
 - Complete September Stellar and Solana registers, beneficial-owner or fund-holder concentration, global bridge deduplication and pinned cross-asset look-through.
-- Actual executed Nest swap volumes, executable depth beyond the tested sizes, and Flux collateral at origination and recovery value. The cited RPC calls are read-only quotes, balances, control reads and transfer simulations.
-- Round five’s independent assessment. Rahil chooses the public estimand, approves or declines the USDtb card, and decides whether to post any draft.
+- Actual executed Nest swap volumes, a depth ladder for Midas, and Flux collateral at origination (not attempted; keyless archive reads could close it) and recovery value. The cited RPC calls are read-only quotes, balances, control reads and transfer simulations.
+- Round six’s independent assessment. Rahil chooses the public estimand, approves or declines the USDtb card, and decides whether to post any draft.
 
 ## Reproduce the checks
 
@@ -37,13 +39,14 @@ TMPDIR="$ROUND3_SCRATCH" python3 tests/probe_round3.py --scratch "$ROUND3_SCRATC
 python3 scripts/holder_audit.py
 python3 scripts/kill_test.py
 python3 scripts/flux_borrowers.py
+python3 scripts/depth_ladder.py
 python3 scripts/check_post_card.py
 python3 scripts/verify_pdf_facts.py
 python3 scripts/replay_evidence.py --workers 1
 ```
 
-The final **63-test** offline suite passed on Python 3.14.8. The 25 mutation probes all failed a behavioral assertion. Earlier revisions passed on Python 3.10–3.14. Only 3.14 was available for this revision. The public-tree check found 227 resolving relative links and no sensitive-text flags.
+The final **78-test** offline suite passed on Python 3.10, 3.11, 3.12, 3.13 and 3.14. The 25 round-three mutation probes still all fail a behavioral assertion, and the 15 round-five mutants and 16 depth-ladder mutants are all killed. The public-tree check found 227 resolving relative links and no sensitive-text flags.
 
-The full replay matched **1,061** distinct historical or source comparisons with no mismatch or error, including **251** in the market-controls fixture and **114** in the Flux borrower fixture (102 reads, two blocks and ten groups of 100 log windows). The source check verified **24** fixture hashes and **15** transcription comparisons against three hash-verified publisher PDFs. The original USDtb card checker also passed.
+The full replay matched **1,099** distinct historical or source comparisons with no mismatch or error, including **251** in the market-controls fixture, **114** in the Flux borrower fixture (102 reads, two blocks and ten groups of 100 log windows) and **38** in the depth-ladder fixture (34 reads and four block checks). The source check verified **25** fixture hashes and **15** transcription comparisons against three hash-verified publisher PDFs. The original USDtb card checker also passed.
 
 The narrowly scoped replay uses `--fixture pinned-market-controls-2026-09-30`. If a public RPC rate-limits a historical read, rerun the named read with `--read FIXTURE/LABEL`. The replay reports mismatches and errors separately. [Live replay and publisher verification](docs/METHOD.md#repair-fixtures-and-replay)

@@ -105,6 +105,82 @@ class FluxBorrowersTest(unittest.TestCase):
         self.assertEqual(len([1 for _, check, _ in plan if check == replay_evidence.compare_rpc]),
                          len(data["reads"]))
 
+    def test_each_unchecked_flux_guard_rejects_a_corrupted_copy(self):
+        borrower = "0x31c53b7f347659fda9714345789174ac2ff1dacd"
+
+        def edit_word(data, label, index, value):
+            row = data["reads"][f"borrower/{borrower}/{label}"]
+            body = row["result"][2:]
+            words = [body[i:i + 64] for i in range(0, len(body), 64)]
+            words[index] = f"{value:064x}"
+            row["result"] = "0x" + "".join(words)
+
+        cases = []
+        data = capture()
+        data["reads"]["fusdc/code_before_first_block"]["result"] = "0x6080"
+        cases.append(("code before the first block", data, TOTAL, "first block with fUSDC code"))
+        data = capture()
+        data["reads"]["fusdc/code_at_first_block"]["code_type"] = "eoa"
+        cases.append(("code type", data, TOTAL, "first block with fUSDC code"))
+        data = capture()
+        data["scan"]["events"] = [data["scan"]["events"][0], *data["scan"]["events"]]
+        cases.append(("duplicate event", data, TOTAL, "duplicated"))
+        data = capture()
+        edit_word(data, "comptroller/getAssetsIn", 0, 64)
+        cases.append(("assets offset", data, TOTAL, "invalid entered-market list"))
+        data = capture()
+        edit_word(data, f"snapshot/{FOUSG}", 0, 1)
+        cases.append(("snapshot error", data, TOTAL, "snapshot failed"))
+        data = capture()
+        edit_word(data, "comptroller/getAccountLiquidity", 0, 1)
+        cases.append(("liquidity error", data, TOTAL, "liquidity failed"))
+        for ppm in (5, 200):
+            data = capture()
+            skewed = TOTAL + TOTAL * ppm // 10**6
+            data["reads"]["fusdc/totalBorrows()"]["result"] = f"0x{skewed:064x}"
+            cases.append((f"{ppm} ppm gap", data, skewed, "do not reconcile"))
+        for name, data, total, message in cases:
+            with self.subTest(name=name):
+                with self.assertRaisesRegex(ValueError, message):
+                    attribute(data, FACTORS, total)
+
+    def test_a_borrower_in_shortfall_is_counted(self):
+        data = capture()
+        borrower = "0x31c53b7f347659fda9714345789174ac2ff1dacd"
+        row = data["reads"][f"borrower/{borrower}/comptroller/getAccountLiquidity"]
+        body = row["result"][2:]
+        row["result"] = "0x" + body[:128] + f"{1:064x}"
+        self.assertEqual(attribute(data, FACTORS, TOTAL)["accounts_in_shortfall"], 1)
+
+    def test_replay_groups_tile_the_scan_with_no_gap_or_overlap(self):
+        data = capture()
+        plan = list(replay_evidence.jobs("flux-borrowers-2026-09-30", data))
+        spans = [tuple(int(part) for part in label.split("/")[1].split("-"))
+                 for label, check, _ in plan if check == replay_evidence.compare_borrow_scan]
+        self.assertEqual(spans[0][0], data["scan"]["from_block"])
+        self.assertEqual(spans[-1][1], data["scan"]["to_block"])
+        for (_, previous_last), (next_first, _) in zip(spans, spans[1:]):
+            self.assertEqual(next_first, previous_last + 1)
+        windows = [window for first, last in spans for window in replay_evidence.windows(first, last)]
+        self.assertEqual(windows[0][0], data["scan"]["from_block"])
+        self.assertEqual(windows[-1][1], data["scan"]["to_block"])
+        for (_, previous_last), (next_first, _) in zip(windows, windows[1:]):
+            self.assertEqual(next_first, previous_last + 1)
+        self.assertEqual(len(windows), len(replay_evidence.windows(data["scan"]["from_block"], data["scan"]["to_block"])))
+
+    def test_replay_includes_an_event_on_the_last_block_of_a_group(self):
+        scan = capture()["scan"]
+        event = scan["events"][5]
+        last = int(event["blockNumber"], 16)
+        first = last - 3000
+        saved = [log for log in scan["events"] if first <= int(log["blockNumber"], 16) <= last]
+        self.assertIn(event, saved)
+        live = [{**log, "removed": False, "blockTimestamp": "0x1"} for log in saved]
+        with patch.object(replay_evidence, "historical_read", return_value=live):
+            self.assertTrue(replay_evidence.compare_borrow_scan(scan, first, last))
+        with patch.object(replay_evidence, "historical_read", return_value=live[:-1]):
+            self.assertFalse(replay_evidence.compare_borrow_scan(scan, first, last))
+
 
 if __name__ == "__main__":
     unittest.main()

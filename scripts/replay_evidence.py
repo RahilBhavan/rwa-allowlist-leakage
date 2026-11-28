@@ -27,7 +27,7 @@ ROOT = Path(__file__).resolve().parents[1]
 PINNED = ("evm-2026-09-30", "holders-2026-09-30", "review-ethereum-2026-09-30",
           "buidl-avalanche-signer", "usyc-bnb-receipt-2026-09-25", "ousg-xrpl-2026-09-30",
           "round1-supplement", "round2-readbacks", "pinned-market-controls-2026-09-30",
-          "flux-borrowers-2026-09-30")
+          "flux-borrowers-2026-09-30", "depth-ladder-2026-09-30")
 SCAN_GROUP = 100  # log windows per replay job
 DISCOVERY = ("review-contract-discovery", "usual-source-2026-09-30")
 RPC_ALTERNATIVES = {

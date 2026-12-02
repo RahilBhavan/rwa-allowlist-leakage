@@ -108,14 +108,40 @@ def capture(workers):
 
     call("fusdc/totalBorrows()", FUSDC, "0x47bd3718")
     call("comptroller/getAllMarkets()", FLUX, "0xb0772d0b")
+    with_debt = set()
     for borrower in borrowers:
         padded = word(int(borrower, 16))
-        call(f"borrower/{borrower}/fusdc/borrowBalanceStored", FUSDC, "0x95dd9193" + padded)
+        debt_raw = call(f"borrower/{borrower}/fusdc/borrowBalanceStored", FUSDC, "0x95dd9193" + padded)
+        if int(debt_raw, 16) > 0:
+            with_debt.add(borrower)
         entered = abi_words(call(f"borrower/{borrower}/comptroller/getAssetsIn", FLUX, "0xabfceffc" + padded))
         markets = {f"0x{market:040x}" for market in entered[2:]} | {FOUSG, FUSDC}
         for market in sorted(markets):
             call(f"borrower/{borrower}/snapshot/{market}", market, "0xc37f68e2" + padded)
         call(f"borrower/{borrower}/comptroller/getAccountLiquidity", FLUX, "0x5ec88c79" + padded)
+    seen_markets = set()
+    for log in events:
+        borrower = borrower_of(log)
+        if borrower not in with_debt:
+            continue
+        bhex = log["blockNumber"]
+        bnum = int(bhex, 16)
+        padded = word(int(borrower, 16))
+        entered = abi_words(record(
+            f"origination/{bnum}/{borrower}/comptroller/getAssetsIn",
+            "eth_call", [{"to": FLUX, "data": "0xabfceffc" + padded}, bhex],
+        ))
+        for market in sorted({f"0x{m:040x}" for m in entered[2:]}):
+            record(
+                f"origination/{bnum}/{borrower}/snapshot/{market}",
+                "eth_call", [{"to": market, "data": "0xc37f68e2" + padded}, bhex],
+            )
+            if (bnum, market) not in seen_markets:
+                record(
+                    f"origination/{bnum}/comptroller/markets/{market}",
+                    "eth_call", [{"to": FLUX, "data": "0x8e8f294b" + word(int(market, 16))}, bhex],
+                )
+                seen_markets.add((bnum, market))
     return {
         "accessed_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "block": block, "successor": successor,

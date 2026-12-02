@@ -22,6 +22,76 @@ def ratio(part, whole):
     return D(part) / D(whole) if whole else D(0)
 
 
+def historical_call(capture, label, target, data, block_hex):
+    row = capture["reads"].get(label)
+    if row is None:
+        raise ValueError(f"missing Flux origination read: {label}")
+    if row["method"] != "eth_call" or row["params"] != [{"to": target, "data": data}, block_hex]:
+        raise ValueError(f"{label} does not match origination request")
+    return abi_words(row["result"])
+
+
+def origination_attribution(capture, debt_by_borrower):
+    """Classify each Borrow event of an account with debt at the pin using historical state."""
+    events = capture["scan"]["events"]
+    debt_events = [log for log in events if ("0x" + log["data"][26:66]) in debt_by_borrower]
+    event_rows = []
+    fousg_only_by_borrower = {borrower: True for borrower in debt_by_borrower}
+    for log in debt_events:
+        words = abi_words(log["data"])
+        borrower = f"0x{words[0]:040x}"
+        borrow_raw = words[1]
+        block_hex = log["blockNumber"]
+        block_num = int(block_hex, 16)
+        padded = f"{int(borrower, 16):064x}"
+        offset, count, *entered_words = historical_call(
+            capture, f"origination/{block_num}/{borrower}/comptroller/getAssetsIn",
+            FLUX, "0xabfceffc" + padded, block_hex,
+        )
+        if offset != 32 or count != len(entered_words):
+            raise ValueError(f"invalid origination entered-market list for {borrower} at {block_num}")
+        entered = sorted({f"0x{market:040x}" for market in entered_words})
+        pledged = []
+        for market in entered:
+            error, balance, _, _ = historical_call(
+                capture, f"origination/{block_num}/{borrower}/snapshot/{market}",
+                market, "0xc37f68e2" + padded, block_hex,
+            )
+            if error:
+                raise ValueError(f"origination market snapshot failed for {borrower} at {block_num}")
+            is_listed, factor_mantissa = historical_call(
+                capture, f"origination/{block_num}/comptroller/markets/{market}",
+                FLUX, "0x8e8f294b" + f"{int(market, 16):064x}", block_hex,
+            )[:2]
+            if is_listed and factor_mantissa > 0 and balance > 0:
+                pledged.append(market)
+        fousg_only = pledged == [FOUSG]
+        if not fousg_only:
+            fousg_only_by_borrower[borrower] = False
+        event_rows.append({
+            "block": block_num, "borrower": borrower, "borrow_raw": borrow_raw,
+            "borrow_usdc": D(borrow_raw) / USDC_UNIT,
+            "entered_markets": entered, "pledged_positive_factor_markets": pledged,
+            "fousg_only": fousg_only,
+        })
+    total_borrowed = sum(row["borrow_raw"] for row in event_rows)
+    fousg_only_borrowed = sum(row["borrow_raw"] for row in event_rows if row["fousg_only"])
+    total_pinned = sum(debt_by_borrower.values())
+    fousg_only_pinned = sum(debt for borrower, debt in debt_by_borrower.items() if fousg_only_by_borrower[borrower])
+    return {
+        "borrow_events": len(event_rows),
+        "fousg_only_events": sum(1 for row in event_rows if row["fousg_only"]),
+        "multi_collateral_events": sum(1 for row in event_rows if not row["fousg_only"]),
+        "originated_principal_usdc": D(total_borrowed) / USDC_UNIT,
+        "fousg_only_originated_usdc": D(fousg_only_borrowed) / USDC_UNIT,
+        "fousg_only_originated_share": ratio(fousg_only_borrowed, total_borrowed),
+        "fousg_only_at_origination_accounts": sum(1 for ok in fousg_only_by_borrower.values() if ok),
+        "fousg_only_at_origination_pinned_debt_usdc": D(fousg_only_pinned) / USDC_UNIT,
+        "fousg_only_at_origination_pinned_debt_share": ratio(fousg_only_pinned, total_pinned),
+        "events": event_rows,
+    }
+
+
 def attribute(capture, factors, reference_total_raw):
     """Classify each borrower's debt at the pin.
 
@@ -92,7 +162,11 @@ def attribute(capture, factors, reference_total_raw):
     # differ by dust. Require agreement within one part per million.
     if abs(total_raw - summed) * RECONCILIATION_PPM > total_raw:
         raise ValueError("borrower debts do not reconcile to fUSDC totalBorrows")
-    return {
+    debt_by_borrower = {row["borrower"]: row["debt_raw"] for row in rows if row["debt_raw"]}
+    origination = origination_attribution(capture, debt_by_borrower) if any(
+        label.startswith("origination/") for label in capture["reads"]
+    ) else None
+    result = {
         "block": pin_number, "borrow_events": len(events), "borrowers_ever": len(borrowers),
         "borrowers_with_debt": sum(1 for row in rows if row["debt_raw"]),
         "total_borrows_usdc": D(total_raw) / USDC_UNIT, "summed_debt_usdc": D(summed) / USDC_UNIT,
@@ -108,6 +182,9 @@ def attribute(capture, factors, reference_total_raw):
                                                      if row["secured_by_fousg_only"])) / 10**18,
         "rows": rows,
     }
+    if origination is not None:
+        result["origination"] = origination
+    return result
 
 
 def load(directory=ROOT / "evidence"):
@@ -122,8 +199,14 @@ def load(directory=ROOT / "evidence"):
 
 def main():
     report = load()
-    print(json.dumps({key: str(value) if isinstance(value, D) else value for key, value in report.items()
-                      if key != "rows"}, indent=2))
+    out = {key: str(value) if isinstance(value, D) else value for key, value in report.items()
+           if key not in ("rows", "origination")}
+    if "origination" in report:
+        out["origination"] = {
+            key: str(value) if isinstance(value, D) else value
+            for key, value in report["origination"].items() if key != "events"
+        }
+    print(json.dumps(out, indent=2))
 
 
 if __name__ == "__main__":

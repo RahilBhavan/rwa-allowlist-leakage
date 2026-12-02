@@ -33,6 +33,24 @@ class FluxBorrowersTest(unittest.TestCase):
         self.assertEqual(report["accounts_in_shortfall"], 0)
         self.assertEqual(report["largest_borrower_usdc"], D("8475081.604076"))
         self.assertEqual(report["ousg_underlying_of_secured_accounts"], D("336339.541725865749858374"))
+        orig = report["origination"]
+        self.assertEqual((orig["borrow_events"], orig["fousg_only_events"], orig["multi_collateral_events"]), (12, 11, 1))
+        self.assertEqual(orig["originated_principal_usdc"], D("7877991.622465"))
+        self.assertEqual(orig["fousg_only_originated_usdc"], D("7877982.887099"))
+        self.assertGreater(orig["fousg_only_originated_share"], D("0.999998"))
+        self.assertEqual(orig["fousg_only_at_origination_accounts"], 6)
+        self.assertEqual(orig["fousg_only_at_origination_pinned_debt_usdc"], D("8681325.527180"))
+
+    def test_origination_reads_reject_wrong_block_or_missing_entry(self):
+        data = capture()
+        label = next(k for k in data["reads"] if k.startswith("origination/") and k.endswith("/getAssetsIn"))
+        data["reads"][label]["params"][1] = hex(1)
+        with self.assertRaisesRegex(ValueError, "does not match origination request"):
+            attribute(data, FACTORS, TOTAL)
+        data = capture()
+        del data["reads"][label]
+        with self.assertRaisesRegex(ValueError, "missing Flux origination read"):
+            attribute(data, FACTORS, TOTAL)
 
     def test_debt_without_pledged_fousg_is_unsecured_and_changes_the_share(self):
         data = capture()

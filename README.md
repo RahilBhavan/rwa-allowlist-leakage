@@ -2,7 +2,7 @@
 
 How much of five tokenized Treasury funds backed tokens buyers could acquire on public markets?
 
-On September 30, 2026, five contracts held **$90.49 million** of fund units behind publicly quotable tokens. That puts the direct share between **0.98% and 62.20%** (lower bounds are rounded down), so the **5%** cutoff stays unresolved. It reaches at least **6.78%** only if USDtb’s bank reserves count, including Anchorage’s attested Solana and Aptos legs. [Direct test](docs/RESULTS.md#direct-contract-test) · [Custody sensitivity](docs/RESULTS.md#custody-inclusive-backing)
+On September 30, 2026, five contracts held **$90.49 million** of fund units behind publicly quotable tokens, but one trade through those pools reaches only about **$0.53 million** of the **$15.04 million** that survives the dust filter ([depth ladder](docs/RESULTS.md#depth-at-institutional-size)). That puts the direct share between **0.98% and 62.20%** (lower bounds are rounded down), so the **5%** cutoff stays unresolved. It reaches at least **6.78%** only if USDtb’s bank reserves count, including Anchorage’s attested Solana and Aptos legs. [Direct test](docs/RESULTS.md#direct-contract-test) · [Custody sensitivity](docs/RESULTS.md#custody-inclusive-backing)
 
 ![Anchorage reported approximately $533 million of BlackRock’s BUIDL backing USDtb on September 30, 2026.](docs/figures/usdtb-buidl.png)
 
@@ -20,7 +20,7 @@ python3 scripts/depth_ladder.py
 python3 scripts/check_post_card.py
 ```
 
-The bounds measure economic backing under explicit supply and route assumptions. Fund ownership and primary redemption follow issuer terms. Incomplete registers and bridge mappings leave coverage open. Pinned quotes at $1m, $10m and $50m show the counted pools are shallow: one trade reaches about $0.53m of the $15.04m that survives the dust filter. [Depth ladder](docs/RESULTS.md#depth-at-institutional-size). [Method and live replay](docs/METHOD.md) · [Holder coverage](docs/HOLDERS.md) · [Redemption dependencies](docs/REACH.md) · [Sources and provenance](docs/SOURCES.md) · [Independent review history](docs/QUALITY.md)
+The bounds measure economic backing under explicit supply and route assumptions. Fund ownership and primary redemption follow issuer terms. Incomplete registers and bridge mappings leave coverage open. [Method and live replay](docs/METHOD.md) · [Holder coverage](docs/HOLDERS.md) · [Redemption dependencies](docs/REACH.md) · [Sources and provenance](docs/SOURCES.md) · [Independent review history](docs/QUALITY.md)
 
 Original code is [MIT-licensed](LICENSE). Third-party source material retains its own terms. [Public repository](https://github.com/RahilBhavan/rwa-allowlist-leakage)
 

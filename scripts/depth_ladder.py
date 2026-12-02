@@ -11,12 +11,14 @@ import json
 from pathlib import Path
 
 if __package__:
-    from .fetch_depth import LADDER_USD, OUTPUT, ROUTES, quote_call
+    from .fetch_depth import ETH_USD_FEED, LADDER_USD, OUTPUT, ROUTES, quote_call
+    from .fetch_evm import word
     from .holder_audit import USUAL_TREASURY, pinned_read
     from .kill_test import load_revised_evidence
     from .review_evidence import MIDAS, NEST_ROUTES, STBL, abi_words, matching_pin
 else:
-    from fetch_depth import LADDER_USD, OUTPUT, ROUTES, quote_call
+    from fetch_depth import ETH_USD_FEED, LADDER_USD, OUTPUT, ROUTES, quote_call
+    from fetch_evm import word
     from holder_audit import USUAL_TREASURY, pinned_read
     from kill_test import load_revised_evidence
     from review_evidence import MIDAS, NEST_ROUTES, STBL, abi_words, matching_pin
@@ -26,7 +28,41 @@ CONTROLS = "pinned-market-controls-2026-09-30.json"
 SMALL, *LARGE = LADDER_USD
 
 
-def read_route(chain, name, route):
+def read_eth_usd(chain):
+    """Return validated Chainlink ETH/USD (answer, decimals) at the Ethereum pin."""
+    decimals_raw = pinned_read(chain, "eth_usd/decimals", "eth_call",
+                               {"to": ETH_USD_FEED, "data": "0x313ce567"})
+    round_raw = pinned_read(chain, "eth_usd/latestRoundData", "eth_call",
+                            {"to": ETH_USD_FEED, "data": "0xfeaf968c"})
+    if decimals_raw is None or round_raw is None:
+        raise ValueError("missing Chainlink ETH/USD pin reads")
+    decimals = int(decimals_raw, 16)
+    _, answer, _, updated_at, _ = abi_words(round_raw)
+    block_ts = int(chain["block"]["timestamp"], 16)
+    if answer <= 0 or not 0 < updated_at <= block_ts:
+        raise ValueError("invalid Chainlink ETH/USD price or timestamp")
+    return answer, decimals
+
+
+def read_usd0_dynamic_fee(chain, route):
+    """Return USD0 Curve StableSwap-NG fee parameters pinned at the Ethereum block."""
+    pool = route["pool"]
+    fee_raw = pinned_read(chain, "usd0/fee", "eth_call", {"to": pool, "data": "0xddca3f43"})
+    mult_raw = pinned_read(chain, "usd0/offpeg_fee_multiplier", "eth_call", {"to": pool, "data": "0x8edfdd5f"})
+    dyn_raw = pinned_read(chain, "usd0/dynamic_fee_1_0", "eth_call",
+                          {"to": pool, "data": "0x76a9cd3e" + word(1) + word(0)})
+    if None in (fee_raw, mult_raw, dyn_raw):
+        return None
+    fee, mult, dyn = int(fee_raw, 16), int(mult_raw, 16), int(dyn_raw, 16)
+    return {
+        "base_fee_bps": D(fee) / D(10**6),
+        "offpeg_fee_multiplier": D(mult) / D(10**10),
+        "pin_dynamic_fee_bps": D(dyn) / D(10**6),
+        "max_offpeg_fee_bps": D(fee) * D(mult) / D(10**16),
+    }
+
+
+def read_route(chain, name, route, eth_usd=None):
     """Return the validated ladder for one route: {usd: output_raw or None}, inventory_raw."""
     reads = chain["reads"]
 
@@ -36,15 +72,34 @@ def read_route(chain, name, route):
             return None
         return abi_words(pinned_read(chain, label, "eth_call", row["params"][0]))[index]
 
+    expected_token = (route["share"] if route["kind"] == "rooster" else route["output_token"]).lower()
+    if route["kind"] == "curve":
+        token_label = f"{name}/output_token"
+        token_raw = pinned_read(
+            chain, token_label, "eth_call",
+            {"to": route["pool"], "data": "0xc6610657" + word(route["out_index"])},
+        )
+        if token_raw is None:
+            raise ValueError(f"{token_label} is missing")
+        actual_token = f"0x{abi_words(token_raw)[0]:040x}"
+        if actual_token != expected_token:
+            raise ValueError(f"{token_label} returned {actual_token}, expected {expected_token}")
+
     outputs = {}
     for usd in LADDER_USD:
         label = f"{name}/quote_usd_{usd}"
-        target, data = quote_call(route, usd)
+        target, data = quote_call(route, usd, eth_usd=eth_usd)
         if reads[label]["params"][0] != {"to": target, "data": data}:
             raise ValueError(f"{label} is not the ladder quote for this route")
         output = word_of(label)
         outputs[usd] = output or None
-    inventory = word_of(f"{name}/output_inventory")
+
+    inv_label = f"{name}/output_inventory"
+    expected_inv_call = {"to": expected_token, "data": "0x70a08231" + word(int(route["pool"], 16))}
+    inv_row = reads[inv_label]
+    if inv_row["params"][0] != expected_inv_call:
+        raise ValueError(f"{inv_label} does not target the expected output token or pool")
+    inventory = word_of(inv_label)
     if outputs[SMALL] is None or inventory is None:
         raise ValueError(f"{name}: no one-unit quote or inventory")
     return outputs, inventory
@@ -54,8 +109,12 @@ def ladder(fixture, controls):
     ladders = {}
     for chain_name, chain in fixture["chains"].items():
         matching_pin(chain, controls[chain_name])
+    eth_usd = read_eth_usd(fixture["chains"]["ethereum"]) if any(
+        r["kind"] == "uniswap_v4" for r in fixture["routes"].values()
+    ) else None
     for name, route in fixture["routes"].items():
-        outputs, inventory = read_route(fixture["chains"][route["chain"]], name, route)
+        chain = fixture["chains"][route["chain"]]
+        outputs, inventory = read_route(chain, name, route, eth_usd=eth_usd)
         rows = {}
         for usd in LARGE:
             output = outputs[usd]
@@ -66,9 +125,16 @@ def ladder(fixture, controls):
                          "fill_ratio": reach / usd if reach is not None else None,
                          "status": "fill" if output is not None else "no fill"}
         reaches = [row["reach_usd"] for row in rows.values() if row["reach_usd"] is not None]
-        ladders[name] = {"counted": route["counted"], "sizes": rows, "inventory_raw": inventory,
-                         "best_reach_usd": max(reaches, default=D(0)),
-                         "inventory_reach_usd": D(inventory) / D(outputs[SMALL])}
+        entry = {"counted": route["counted"], "sizes": rows, "inventory_raw": inventory,
+                 "best_reach_usd": max(reaches, default=D(0)),
+                 "inventory_reach_usd": D(inventory) / D(outputs[SMALL])}
+        if name == "usd0":
+            fee_info = read_usd0_dynamic_fee(chain, route)
+            if fee_info is not None:
+                entry["dynamic_fee"] = fee_info
+        if route["kind"] == "uniswap_v4" and eth_usd is not None:
+            entry["eth_usd_price"] = D(eth_usd[0]).scaleb(-eth_usd[1])
+        ladders[name] = entry
     return ladders
 
 
@@ -82,11 +148,12 @@ def depth_limited(ladders, positions, nest_shares, usd0_holder, stbl_holder):
     """Cap each laddered position at the most any single ladder quote reaches."""
     routes = {("USYC", "ethereum", usd0_holder.lower()): "usd0",
               ("OUSG", "ethereum", stbl_holder.lower()): "stbl_usst",
+              ("USTB", "ethereum", MIDAS): "midas_mtbill",
               **{("USTB", "plume", share.lower()): name for name, share in nest_shares.items()}}
     rows = []
     for position in positions:
         name = routes.get((position.fund, position.chain, position.holder.lower()))
-        if name is None:
+        if name is None or name not in ladders:
             continue
         reach = ladders[name]["best_reach_usd"]
         rows.append({"route": name, "position_usd": position.usd, "reach_usd": reach,
@@ -112,7 +179,6 @@ def main():
                          USUAL_TREASURY, STBL)
     print(json.dumps({
         "ladders": ladders, "depth_limited": rows, **summarize(rows),
-        "not_laddered": {"midas_ethereum_usd": next(p.usd for p in positions if p.holder.lower() == MIDAS)},
     }, indent=2, default=str))
 
 

@@ -26,7 +26,7 @@ Drafts for Rahil’s tokenization audience. The card is an original draft pendin
 
 ## Flux lending
 
-> All $8.68M of USDC borrowed from Flux on September 30, 2026 were owed by accounts whose only counted collateral was OUSG, which only eligible liquidators can seize.
+> All $8.68M of USDC borrowed from Flux on September 30, 2026 was owed by accounts whose only counted collateral was OUSG, which only eligible liquidators can seize.
 
 [Flux borrower-by-borrower read and controls](https://github.com/RahilBhavan/rwa-allowlist-leakage/blob/main/docs/RESULTS.md#gated-collateral-and-open-lending)
 

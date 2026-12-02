@@ -9,6 +9,7 @@ from time import sleep
 from urllib.error import HTTPError
 
 if __package__:
+    from .depth_ladder import midas_liquidity_revert
     from .fetch_evm import TRANSFER, read
     from .fetch_flux_borrowers import LOG_FIELDS, retry, windows
     from .fetch_supplement import fetch_json
@@ -16,6 +17,7 @@ if __package__:
     from .holder_audit import OUSG_XRPL_CURRENCY, holder_type
     from .review_evidence import abi_words
 else:
+    from depth_ladder import midas_liquidity_revert
     from fetch_evm import TRANSFER, read
     from fetch_flux_borrowers import LOG_FIELDS, retry, windows
     from fetch_supplement import fetch_json
@@ -87,15 +89,28 @@ def compare_rpc(row):
     return actual == expected
 
 
-def evm_jobs(capture):
+def compare_midas_revert(row):
+    expected = midas_liquidity_revert(row["error"])
+    if expected is None:
+        raise ValueError("missing saved Midas liquidity revert")
+    try:
+        read(row["url"], row["method"], row["params"])
+    except ValueError as error:
+        return midas_liquidity_revert(error.args[0]) == expected
+    return False
+
+
+def evm_jobs(capture, *, replay_midas=False):
     for key, value in capture.items():
         if key in ("reads", "receipt_reads"):
             for label, row in value.items():
                 if "error" not in row:
                     yield label, compare_rpc, (row,)
+                elif replay_midas and label.startswith("midas_mtbill/quote_usd_"):
+                    yield label, compare_midas_revert, (row,)
         elif key in ("chains", "targets"):
             for item, target in value.items():
-                for label, check, args in evm_jobs(target):
+                for label, check, args in evm_jobs(target, replay_midas=replay_midas):
                     yield f"{item}/{label}", check, args
     if "block" in capture and capture.get("reads"):
         url = next(iter(capture["reads"].values()))["url"]
@@ -242,7 +257,7 @@ def jobs(name, fixture):
                 yield f"{vault}/source/{label}", compare_explorer_source, (sources[label],)
         yield "rooster-v2/source/swap_plugin", compare_explorer_source, (fixture["rooster_swap_plugin"]["verified_twin"],)
     else:
-        yield from evm_jobs(fixture)
+        yield from evm_jobs(fixture, replay_midas=name == "depth-ladder-2026-09-30")
 
 
 def run(job, pause):

@@ -7,17 +7,19 @@ own inventory is "no fill". Reach is capped by what the pool can deliver, so it
 is an upper bound on what one trade of that size reaches, not a market price.
 """
 from decimal import Decimal as D
+from ast import literal_eval
 import json
+import re
 from pathlib import Path
 
 if __package__:
-    from .fetch_depth import ETH_USD_FEED, LADDER_USD, OUTPUT, ROUTES, quote_call
+    from .fetch_depth import ETH_USD_FEED, LADDER_USD, OUTPUT, ROUTES, decode_eth_usd, quote_call
     from .fetch_evm import word
     from .holder_audit import USUAL_TREASURY, pinned_read
     from .kill_test import load_revised_evidence
     from .review_evidence import MIDAS, NEST_ROUTES, STBL, abi_words, matching_pin
 else:
-    from fetch_depth import ETH_USD_FEED, LADDER_USD, OUTPUT, ROUTES, quote_call
+    from fetch_depth import ETH_USD_FEED, LADDER_USD, OUTPUT, ROUTES, decode_eth_usd, quote_call
     from fetch_evm import word
     from holder_audit import USUAL_TREASURY, pinned_read
     from kill_test import load_revised_evidence
@@ -34,14 +36,26 @@ def read_eth_usd(chain):
                                {"to": ETH_USD_FEED, "data": "0x313ce567"})
     round_raw = pinned_read(chain, "eth_usd/latestRoundData", "eth_call",
                             {"to": ETH_USD_FEED, "data": "0xfeaf968c"})
-    if decimals_raw is None or round_raw is None:
-        raise ValueError("missing Chainlink ETH/USD pin reads")
-    decimals = int(decimals_raw, 16)
-    _, answer, _, updated_at, _ = abi_words(round_raw)
-    block_ts = int(chain["block"]["timestamp"], 16)
-    if answer <= 0 or not 0 < updated_at <= block_ts:
-        raise ValueError("invalid Chainlink ETH/USD price or timestamp")
-    return answer, decimals
+    return decode_eth_usd(decimals_raw, round_raw, int(chain["block"]["timestamp"], 16))
+
+
+def midas_liquidity_revert(error):
+    """Extract the wrapped Uniswap v4 liquidity revert from a saved or live RPC error."""
+    if isinstance(error, str):
+        try:
+            error = literal_eval(error)
+        except (ValueError, SyntaxError):
+            return None
+    if not isinstance(error, dict):
+        return None
+    data = error.get("data")
+    if not isinstance(data, str) or not re.fullmatch(r"0x6190b2b0(?:[0-9a-f]{64}){4}", data, re.I):
+        return None
+    data = data.lower()
+    offset, length = int(data[10:74], 16), int(data[74:138], 16)
+    if (offset, length) == (32, 36) and data[138:146] == "7a5ed734":
+        return data
+    return None
 
 
 def read_usd0_dynamic_fee(chain, route):
@@ -66,11 +80,19 @@ def read_route(chain, name, route, eth_usd=None):
     """Return the validated ladder for one route: {usd: output_raw or None}, inventory_raw."""
     reads = chain["reads"]
 
-    def word_of(label, index=0):
+    def word_of(label, *, quote_size=None):
         row = reads[label]
         if "error" in row:
-            return None
-        return abi_words(pinned_read(chain, label, "eth_call", row["params"][0]))[index]
+            if quote_size is None or quote_size == SMALL:
+                raise ValueError(f"{name}: no one-unit quote or inventory ({label})")
+            pinned = (row["method"] == "eth_call"
+                      and row["params"] == [row["params"][0], chain["block"]["number"]])
+            expected_revert = (midas_liquidity_revert(row["error"]) if name == "midas_mtbill"
+                               else row["error"] == "execution reverted")
+            if pinned and expected_revert:
+                return None
+            raise ValueError(f"{label}: unexpected error or unpinned liquidity revert")
+        return abi_words(pinned_read(chain, label, "eth_call", row["params"][0]))[0]
 
     expected_token = (route["share"] if route["kind"] == "rooster" else route["output_token"]).lower()
     if route["kind"] == "curve":
@@ -91,7 +113,7 @@ def read_route(chain, name, route, eth_usd=None):
         target, data = quote_call(route, usd, eth_usd=eth_usd)
         if reads[label]["params"][0] != {"to": target, "data": data}:
             raise ValueError(f"{label} is not the ladder quote for this route")
-        output = word_of(label)
+        output = word_of(label, quote_size=usd)
         outputs[usd] = output or None
 
     inv_label = f"{name}/output_inventory"

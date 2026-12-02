@@ -67,6 +67,18 @@ ROUTES = {
 }
 
 
+def decode_eth_usd(decimals_raw, round_raw, block_timestamp):
+    if decimals_raw is None or round_raw is None:
+        raise ValueError("missing Chainlink ETH/USD pin reads")
+    decimals = int(decimals_raw, 16)
+    _, answer, _, updated_at, _ = abi_words(round_raw)
+    if answer >= 2**255:
+        answer -= 2**256
+    if answer <= 0 or not 0 < updated_at <= block_timestamp or not 0 <= decimals <= 255:
+        raise ValueError("invalid Chainlink ETH/USD price, decimals or timestamp")
+    return answer, decimals
+
+
 def amount(route, usd, eth_usd=None):
     if route["kind"] == "uniswap_v4":
         price, decimals = eth_usd
@@ -115,7 +127,7 @@ def capture():
             dec_raw = record("eth_usd/decimals", "eth_call", [{"to": ETH_USD_FEED, "data": "0x313ce567"}, block_hex])
             lrd_raw = record("eth_usd/latestRoundData", "eth_call",
                              [{"to": ETH_USD_FEED, "data": "0xfeaf968c"}, block_hex])
-            eth_usd = (abi_words(lrd_raw)[1], int(dec_raw, 16))
+            eth_usd = decode_eth_usd(dec_raw, lrd_raw, int(controls[chain]["block"]["timestamp"], 16))
         for name, route in ROUTES.items():
             if route["chain"] != chain:
                 continue

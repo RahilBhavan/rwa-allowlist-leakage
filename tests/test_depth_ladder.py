@@ -3,6 +3,7 @@ from decimal import Decimal as D
 import json
 from pathlib import Path
 import unittest
+from unittest.mock import patch
 
 from scripts import replay_evidence
 from scripts.depth_ladder import depth_limited, ladder, load, summarize
@@ -30,6 +31,37 @@ def put(data, label, value):
 
 
 class DepthLadderTest(unittest.TestCase):
+    def test_signed_chainlink_answer_must_be_positive(self):
+        data = fixture()
+        row = data["chains"]["ethereum"]["reads"]["eth_usd/latestRoundData"]
+        result = row["result"]
+        row["result"] = result[:66] + "f" * 64 + result[130:]
+        with self.assertRaisesRegex(ValueError, "invalid Chainlink"):
+            ladder(data, controls())
+
+    def test_midas_no_fill_requires_pinned_liquidity_revert(self):
+        label = "midas_mtbill/quote_usd_1000000"
+        for field, value in (("error", "rate limited"), ("method", "eth_getCode")):
+            with self.subTest(field=field):
+                data = fixture()
+                data["chains"]["ethereum"]["reads"][label][field] = value
+                with self.assertRaisesRegex(ValueError, "unexpected error"):
+                    ladder(data, controls())
+        data = fixture()
+        data["chains"]["ethereum"]["reads"][label]["params"][1] = "0x0"
+        with self.assertRaisesRegex(ValueError, "unpinned liquidity revert"):
+            ladder(data, controls())
+
+    def test_replay_compares_all_three_midas_reverts(self):
+        jobs = [job for job in replay_evidence.evm_jobs(fixture(), replay_midas=True)
+                if job[1] is replay_evidence.compare_midas_revert]
+        self.assertEqual(len(jobs), 3)
+        for _, check, (row,) in jobs:
+            with patch.object(replay_evidence, "read", side_effect=ValueError(row["error"])):
+                self.assertTrue(check(row))
+            with patch.object(replay_evidence, "read", side_effect=ValueError("rate limited")):
+                self.assertFalse(check(row))
+
     def test_pinned_ladder_values(self):
         result = load()
         usd0 = result["usd0"]["sizes"]
